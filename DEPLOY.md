@@ -19,3 +19,9 @@
 - Mở link, **tạo tài khoản đầu tiên** → tự thành quản trị viên.
 - (Tuỳ chọn) chuyển dữ liệu đăng ký đang có ở `data.json`:
   `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run import`
+
+## 4. Bật tính năng điểm danh bằng mã QR (làm một lần)
+1. Supabase → **SQL Editor** → New query → dán toàn bộ file `supabase/attendance.sql` → **Run**.
+2. Mở web bằng địa chỉ thật của CLB (không phải localhost), đăng nhập quản trị viên → **Lịch → Điểm danh**.
+3. **Đứng tại sân**, bấm "Lấy vị trí hiện tại của tôi" → **Lưu cài đặt**.
+4. Bấm **In mã QR**, dán tại sân.
