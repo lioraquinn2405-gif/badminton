@@ -188,6 +188,10 @@ table.stack td.act{white-space:normal}
 }
 
 td[data-l="Ngày đăng ký"],td[data-l="Ngày tham gia"]{white-space:nowrap}
+button.scanhome{background:var(--dark);color:#fff;min-height:0}
+.scanframe{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1/1;max-height:70vh}
+.scanframe video{width:100%;height:100%;object-fit:cover;display:block}
+.scanframe i{position:absolute;inset:18%;border:3px solid var(--lime);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
 em.att{font-style:normal;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:auto}
 em.att.ok{background:var(--lime);color:#08241B}em.att.no{background:var(--hot);color:#08241B}
 .mine .mrow em.att.ok{background:var(--lime);color:#08241B}
@@ -241,9 +245,6 @@ const regDefault=()=>clampStart(wkAdd(iso(monday(new Date())),1)); // đăng ký
 // mỗi nhóm trang nhớ tuần riêng: 'reg' (Đăng ký, Danh sách, Sân) và 'sch' (Lịch tuần)
 const weeks={reg:regDefault(),sch:schDefault()};
 let curSec='reg';
-// Mở từ mã QR (?ci=...): nhớ mã trong phiên (để còn đăng nhập), rồi xóa khỏi thanh địa chỉ
-let CI=null;
-try{const c=new URLSearchParams(location.search).get('ci');if(c){sessionStorage.setItem('ci',c);history.replaceState(null,'',location.pathname)}CI=sessionStorage.getItem('ci')}catch(e){}
 let statFilter='all',STATW=null,USERS=null,ME=null,FIRST=false,viewDay=null,tab='home',wk=weeks.reg,S=null,CT=[];
 const dayNum=(k,i=0)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+i);return String(d.getDate()).padStart(2,'0')};
 const fmt=(k,i=0)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+i);return `${d.getDate()}/${d.getMonth()+1}`};
@@ -260,7 +261,7 @@ async function load(){
 function applyStart(cs){if(!cs)return;CLUB_START=cs;weeks.reg=regDefault();weeks.sch=schDefault();wk=weeks[curSec]}
 async function boot(){
   const j=await (await fetch('/api/me')).json();ME=j.user;FIRST=j.firstUser;applyStart(j.clubStart);
-  if(ME){tab=CI?'checkin':'home';render();if(CI)doCheckin()}else showAuth('login',CI?'Đăng nhập bằng CHÍNH tài khoản của bạn để điểm danh.':'')}
+  if(ME){tab='home';render()}else showAuth()}
 function showAuth(mode,msg=''){
   document.body.classList.add('auth');document.body.classList.remove('menu');
   const su=!!FIRST; // chỉ khi hệ thống chưa có tài khoản nào: tạo quản trị viên đầu tiên
@@ -280,7 +281,7 @@ async function authSubmit(mode){
   if(mode==='signup')body.name=$('#an').value;
   try{
     const j=await api('POST','/api/'+(mode==='signup'?'signup':'login'),body);
-    ME=j.user;applyStart(j.clubStart);tab=CI?'checkin':'home';render();if(CI)doCheckin();
+    ME=j.user;applyStart(j.clubStart);tab='home';render();
   }catch(e){}
   return false}
 async function logout(){await api('POST','/api/logout',{});ME=null;S=null;FIRST=false;showAuth()}
@@ -324,11 +325,12 @@ function shift(n){const k=wkAdd(wk,n);if(k<minWeek())return;wk=k;load()}
 function jumpWeek(v){if(!v)return;const k=iso(monday(new Date(v+'T12:00')));if(k<minWeek())return;wk=k;load()}
 function resetWeek(){wk=curSec==='sch'?schDefault():regDefault();load()}
 function render(){
+  if(tab!=='scan')stopCam();
   document.body.classList.remove('auth');
   const n=S?Object.keys(S.week.registrations).length:0;
   const items=[['',[['home','Trang chủ']]],...(isAdmin()
-   ?[['Đăng ký',[['reg','Đăng ký mới'],['list','Danh sách đăng ký',n]]],['Lịch',[['sch','Lịch tuần'],['attend','Điểm danh']]],['Cấu hình',[['courts','Sân & khung giờ'],['users','Tài khoản']]],['Báo cáo',[['st','Thống kê']]]]
-   :[['Lịch',[['reg','Đăng ký lịch'],['list','Danh sách đăng ký',(S&&S.registered||[]).length],['sch','Lịch tuần']]]])];
+   ?[['Đăng ký',[['reg','Đăng ký mới'],['list','Danh sách đăng ký',n]]],['Lịch',[['sch','Lịch tuần'],['scan','Quét mã điểm danh'],['attend','Quản lý điểm danh']]],['Cấu hình',[['courts','Sân & khung giờ'],['users','Tài khoản']]],['Báo cáo',[['st','Thống kê']]]]
+   :[['Lịch',[['reg','Đăng ký lịch'],['list','Danh sách đăng ký',(S&&S.registered||[]).length],['sch','Lịch tuần'],['scan','Quét mã điểm danh']]]])];
   $('#nav').innerHTML=items.map(([g,bs])=>(g?`<div class="grp">${g}</div>`:'')+bs.map(([k,l,c])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}${c!==undefined?`<span class="badge">${c}</span>`:''}</button>`).join('')).join('')
    +`<div class="grp">Tài khoản</div><div style="padding:0 10px 6px"><b>${esc(ME.name)}</b><br><span class="mute">${isAdmin()?'Quản trị viên':'Thành viên'} · ${esc(ME.username)}</span></div>
    <button class="${tab==='me'?'on':''}" onclick="go('me')">Tài khoản của tôi</button><button onclick="logout()">Đăng xuất</button>`;
@@ -336,11 +338,11 @@ function render(){
   if(tab==='users'&&isAdmin())return usersView();
   if(tab==='me'){$('#view').innerHTML=meView();return}
   if(tab==='home'){$('#view').innerHTML=homeView();return}
-  if(tab==='checkin'){$('#view').innerHTML=checkinView();return}
+  if(tab==='scan'){$('#view').innerHTML=scanView();return}
   const bar=`<div class="card row weekbar"><button onclick="shift(-1)" ${wk<=minWeek()?'disabled style="opacity:.35;cursor:default" title="CLB bắt đầu từ '+fmt(CLUB_START)+'/'+CLUB_START.slice(0,4)+'"':''}>‹</button><b>Tuần ${fmt(wk)} – ${fmt(wk,6)}</b><button onclick="shift(1)">›</button>
    <button onclick="resetWeek()">${curSec==='sch'?'Tuần này':'Tuần sau'}</button>
    ${isAdmin()?`<input type="date" value="${wk}" onchange="jumpWeek(this.value)" title="Chọn một ngày để nhảy tới tuần chứa ngày đó" style="width:auto;background:transparent;color:var(--lime);border-color:rgba(255,255,255,.22);height:40px;padding:0 8px;color-scheme:dark"><button class="pri" style="margin-left:auto" onclick="assign()">⚙ Phân lịch tự động</button>`:''}</div>`;
-  if(!isAdmin()&&!['home','reg','list','sch','me','checkin'].includes(tab))tab='reg';
+  if(!isAdmin()&&!['home','reg','list','sch','me','scan'].includes(tab))tab='reg';
   $('#view').innerHTML=bar+({reg:regView,list:listView,courts:courtsView,sch:schView,attend:attendView}[tab])();
   if(tab==='attend')loadVenue();
 }
@@ -355,63 +357,87 @@ async function go(k,force){
   render()}
 // Từ màn hình chính: đăng ký -> tuần sau; xem lịch sân -> tuần này
 // ================= Điểm danh bằng mã QR =================
-let ciState={s:'idle'};
-function ciClear(){CI=null;try{sessionStorage.removeItem('ci')}catch(e){}}
+// Người chơi đăng nhập tài khoản của mình, bấm "Quét mã điểm danh" trong web rồi hướng camera vào mã dán tại sân.
+// Máy chủ tự ghi nhận danh tính (theo tài khoản đang đăng nhập) và thời điểm quét.
+let ciState={s:'idle'},scanStream=null,scanTimer=null;
+const QR_PREFIX='CLBCHECKIN:';
 async function apiTry(m,p,b){
   try{const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();
     if(r.status===401){ME=null;showAuth();return {ok:false,status:401,json:j}}
     return {ok:r.ok,status:r.status,json:j}}
   catch(e){return {ok:false,status:0,json:{error:'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'}}}}
 function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej({code:0});navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
-async function doCheckin(){
-  if(!CI){ciState={s:'err',msg:'Chưa có mã QR. Hãy dùng camera điện thoại quét mã đang dán tại sân.'};render();return}
-  ciState={s:'work',msg:'Đang xác định vị trí của bạn…'};render();
-  let pos=null,hint='';
-  try{pos=await getPos()}catch(e){hint=e&&e.code===1?'Trình duyệt đang chặn quyền vị trí. Hãy bật: Cài đặt trình duyệt → Quyền của trang web → Vị trí → Cho phép, rồi bấm "Thử lại".':'Không lấy được vị trí. Hãy bật GPS/định vị của điện thoại rồi bấm "Thử lại".'}
+function loadJsQR(){return new Promise((res,rej)=>{if(window.jsQR)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.onload=res;sc.onerror=()=>rej(new Error('Không tải được bộ đọc mã QR (cần kết nối Internet).'));document.head.appendChild(sc)})}
+function stopCam(){clearInterval(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
+async function openScan(){
+  ciState={s:'cam',note:''};tab='scan';document.body.classList.remove('menu');render();
+  try{await loadJsQR()}catch(e){ciState={s:'err',msg:e.message};render();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ciState={s:'err',msg:'Trình duyệt này không mở được camera. Hãy dùng Chrome hoặc Safari bản mới, mở web bằng địa chỉ https.'};render();return}
+  try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
+  catch(e){ciState={s:'err',msg:'Không mở được camera. Hãy cho phép trình duyệt dùng camera (Cài đặt trình duyệt → Quyền của trang web → Camera) rồi bấm "Quét lại".'};render();return}
+  const v=document.getElementById('scanvideo');if(!v||tab!=='scan'){stopCam();return}
+  v.srcObject=scanStream;v.setAttribute('playsinline','true');v.muted=true;try{await v.play()}catch(e){}
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let lastWrong=0;
+  scanTimer=setInterval(()=>{
+    if(v.readyState<2||!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);
+    const img=x.getImageData(0,0,c.width,c.height),code=window.jsQR&&jsQR(img.data,c.width,c.height,{inversionAttempts:'dontInvert'});
+    if(!code||!code.data)return;
+    if(code.data.startsWith(QR_PREFIX)){stopCam();sendScan(code.data.slice(QR_PREFIX.length))}
+    else if(Date.now()-lastWrong>2500){lastWrong=Date.now();const n=document.getElementById('scannote');if(n)n.textContent='Đây không phải mã điểm danh của CLB. Hãy quét đúng mã dán tại sân.'}
+  },250)}
+async function sendScan(token){
   ciState={s:'work',msg:'Đang điểm danh…'};render();
-  const r=await apiTry('POST','/api/checkin',{token:CI,lat:pos&&pos.coords.latitude,lng:pos&&pos.coords.longitude,acc:pos&&pos.coords.accuracy});
+  let r=await apiTry('POST','/api/checkin',{token});
   if(r.status===401)return;
-  if(r.ok){ciClear();ciState={s:'ok',r:r.json};render();return}
-  ciState={s:'err',msg:r.json.error||'Điểm danh không thành công.',hint:pos?'':hint};render()}
-function checkinView(){
+  if(!r.ok&&r.json.needLocation){   // CLB bật xác minh vị trí: lấy vị trí rồi gửi lại
+    ciState={s:'work',msg:'Đang xác định vị trí của bạn…'};render();
+    let pos=null,hint='Không lấy được vị trí. Hãy bật GPS/định vị rồi bấm "Quét lại".';
+    try{pos=await getPos()}catch(e){if(e&&e.code===1)hint='Trình duyệt đang chặn quyền vị trí. Hãy cho phép vị trí cho trang web này rồi bấm "Quét lại".'}
+    if(!pos){ciState={s:'err',msg:r.json.error,hint};render();return}
+    r=await apiTry('POST','/api/checkin',{token,lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy});
+    if(r.status===401)return}
+  if(r.ok){ciState={s:'ok',r:r.json};render();return}
+  ciState={s:'err',msg:r.json.error||'Điểm danh không thành công.',hint:''};render()}
+function scanView(){
   const st=ciState,tm=iso=>new Date(iso).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
   let body;
-  if(st.s==='work')body=`<div class="card"><h2>Điểm danh</h2><p style="font-size:17px">${esc(st.msg)}</p><p class="mute">Nếu trình duyệt hỏi quyền vị trí, hãy chọn <b>Cho phép</b>.</p></div>`;
+  if(st.s==='work')body=`<div class="card"><h2>Điểm danh</h2><p style="font-size:17px">${esc(st.msg)}</p></div>`;
   else if(st.s==='ok'){const r=st.r;body=`<div class="card mine" style="text-align:center;padding:26px 16px"><div style="font-size:54px;line-height:1">✓</div><h2 style="margin:6px 0">${r.already?'Bạn đã điểm danh rồi':'Điểm danh thành công'}</h2>
     <p style="font-size:17px;margin:4px 0"><b>${esc(ME.name)}</b></p><p style="margin:4px 0">${DAYS[r.day]} ${fmt(r.week,r.day)} · lúc ${tm(r.at)}${r.late?' · <b>đến muộn</b>':''}</p>
-    <p class="mute" style="margin:8px 0 0;color:#27412F">${r.already?'Lần điểm danh trước vẫn được giữ nguyên.':'Chúc bạn chơi vui!'}</p></div>`}
+    <p style="margin:8px 0 0;color:#27412F">${r.already?'Lần điểm danh trước vẫn được giữ nguyên.':'Hệ thống đã ghi nhận bạn có mặt. Chúc bạn chơi vui!'}</p></div>`}
   else if(st.s==='err')body=`<div class="card" style="border-color:var(--hot)"><h2 style="color:var(--warn)">Chưa điểm danh được</h2><p style="font-size:16px">${esc(st.msg)}</p>${st.hint?`<p class="mute">${esc(st.hint)}</p>`:''}
-    <div class="row"><button class="pri" onclick="doCheckin()">Thử lại</button></div></div>`;
-  else body=`<div class="card"><h2>Điểm danh</h2><p>Bấm nút dưới để điểm danh buổi hôm nay.</p><button class="pri" onclick="doCheckin()">Điểm danh ngay</button></div>`;
-  return `<div style="max-width:520px;margin:3vh auto 0">${body}
-   <div class="card"><p class="mute" style="margin:0">Điểm danh dùng <b>chính tài khoản</b> bạn đăng ký lịch (${esc(ME.name)}), chỉ ghi nhận khi bạn <b>đang ở sân</b>, quét mã QR dán tại sân và trong giờ chơi của bạn.</p>
+    <div class="row"><button class="pri" onclick="openScan()">Quét lại</button></div></div>`;
+  else body=`<div class="card" style="padding:12px"><h2 style="margin-bottom:8px">Quét mã điểm danh</h2>
+    <div class="scanframe"><video id="scanvideo" playsinline muted></video><i></i></div>
+    <p id="scannote" class="mute" style="margin:10px 0 0;text-align:center">Hướng camera vào <b>mã QR dán tại sân</b>. Nếu trình duyệt hỏi quyền camera, hãy chọn <b>Cho phép</b>.</p></div>`;
+  return `<div style="max-width:520px;margin:2vh auto 0">${body}
+   <div class="card"><p class="mute" style="margin:0">Bạn đang đăng nhập là <b>${esc(ME.name)}</b>. Điểm danh được ghi cho <b>chính tài khoản này</b>, cùng thời điểm bạn quét mã.</p>
    <p style="margin:10px 0 0"><button onclick="go('home')">Về trang chủ</button></p></div></div>`}
 
 // ---- quản trị: mã QR, vị trí sân, danh sách điểm danh
 let attDay=null,VENUE=null,QRTOKEN=null;
-const attUrl=()=>location.origin+'/?ci='+QRTOKEN;
+const qrText=()=>QR_PREFIX+QRTOKEN;
 function loadQR(){return new Promise((res,rej)=>{if(window.QRCode)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('Không tải được thư viện tạo mã QR (cần kết nối Internet).'));document.head.appendChild(sc)})}
 async function loadVenue(){
   const box=$('#venuebox');if(!box)return;
   const r=await apiTry('GET','/api/venue');if(!r.ok){box.innerHTML='<span class="warn">'+esc(r.json.error||'Lỗi')+'</span>';return}
   VENUE=r.json.venue;QRTOKEN=r.json.token;drawVenue()}
 function drawVenue(){
-  const box=$('#venuebox');if(!box)return;const v=VENUE,has=v.lat!=null&&v.lng!=null,local=/^(localhost|127\.)/.test(location.hostname);
+  const box=$('#venuebox');if(!box)return;const v=VENUE,has=v.lat!=null&&v.lng!=null;
   box.innerHTML=`<div class="row" style="align-items:flex-start;gap:20px">
     <div style="text-align:center"><div id="qrbox" style="display:inline-block;background:#fff;padding:10px;border-radius:12px"></div>
      <div class="row noprint" style="justify-content:center;margin-top:10px"><button class="pri" onclick="printQR()">In mã QR</button><button onclick="rotateQR()">Tạo mã mới</button></div></div>
-    <div style="flex:1;min-width:240px"><p style="margin:0 0 8px">Dán mã này <b>tại sân</b>. Người chơi dùng camera điện thoại quét, đăng nhập bằng <b>tài khoản của mình</b> và được ghi nhận có mặt.</p>
-     <p class="mute" style="word-break:break-all;font-size:12.5px;margin:0 0 8px">${esc(attUrl())}</p>
-     ${local?'<p class="warn"><b>Bạn đang mở web bằng địa chỉ máy bạn (localhost).</b> Hãy mở trang này bằng địa chỉ thật của CLB rồi mới in, nếu không điện thoại người chơi không mở được mã.</p>':''}
+    <div style="flex:1;min-width:240px"><p style="margin:0 0 8px">Dán mã này <b>tại sân</b>. Người chơi <b>đăng nhập tài khoản của mình</b> rồi bấm <b>Điểm danh → Quét mã điểm danh</b> trong web và hướng camera vào mã. Hệ thống tự ghi nhận người quét và thời điểm quét.</p>
+     <p class="mute" style="margin:0 0 8px">Đây <b>không phải đường link</b>: quét bằng camera điện thoại thông thường sẽ chỉ hiện ra dòng chữ, không điểm danh được. Chỉ quét được từ trong web, khi đã đăng nhập.</p>
      <p class="mute" style="margin:0">Mã bị lộ hoặc bị chụp gửi đi? Bấm <b>Tạo mã mới</b>: mã cũ lập tức vô hiệu, cần in và dán lại.</p></div></div>
-   <div class="qrposter" id="qrposter"><h1>Điểm danh tại sân</h1><div id="qrbig"></div><ol><li>Mở <b>camera điện thoại</b>, quét mã này.</li><li>Đăng nhập bằng <b>tài khoản của bạn</b>.</li><li>Cho phép <b>vị trí</b> và bấm điểm danh.</li></ol><p>Chỉ điểm danh được khi đang ở sân, trong giờ chơi.</p></div>
+   <div class="qrposter" id="qrposter"><h1>Điểm danh tại sân</h1><div id="qrbig"></div><ol><li>Mở web CLB, <b>đăng nhập tài khoản của bạn</b>.</li><li>Chọn <b>Điểm danh → Quét mã điểm danh</b>.</li><li>Hướng camera vào mã này.</li></ol><p>Chỉ điểm danh được cho chính tài khoản của bạn, trong giờ chơi.</p></div>
    <h3 style="margin:18px 0 8px">Vị trí sân &amp; thời gian điểm danh</h3>
-   <p class="${has?'mute':'warn'}" style="margin:0 0 8px">${has?'Đã cài vị trí sân: '+v.lat.toFixed(5)+', '+v.lng.toFixed(5)+'.':'<b>Chưa cài vị trí sân.</b> Hãy đứng tại sân, bấm "Lấy vị trí hiện tại của tôi" rồi Lưu; chưa cài thì người chơi chưa điểm danh được.'}</p>
+   <p class="mute" style="margin:0 0 8px">${has?'Đã cài vị trí sân: '+v.lat.toFixed(5)+', '+v.lng.toFixed(5)+'.':'Chưa cài vị trí sân (chỉ cần khi bật xác minh vị trí bên dưới).'}</p>
    <div class="row"><label>Vĩ độ <input type="text" id="v_lat" value="${v.lat??''}" size="11"></label><label>Kinh độ <input type="text" id="v_lng" value="${v.lng??''}" size="11"></label><button onclick="useHere()">Lấy vị trí hiện tại của tôi</button></div>
    <div class="row" style="margin-top:8px"><label>Bán kính (m) <input type="number" id="v_radius" value="${v.radius}" min="20" max="2000"></label><label>Mở điểm danh trước giờ chơi (phút) <input type="number" id="v_before" value="${v.before}" min="0" max="240"></label><label>Đóng sau khi hết giờ (phút) <input type="number" id="v_after" value="${v.after}" min="0" max="240"></label><label>Tính đến muộn sau (phút) <input type="number" id="v_late" value="${v.lateAfter}" min="0" max="120"></label></div>
-   <p style="margin:8px 0"><label><input type="checkbox" id="v_req" ${v.requireLocation?'checked':''}> Bắt buộc xác minh vị trí (khuyên bật để chỉ điểm danh được khi có mặt tại sân)</label></p>
+   <p style="margin:8px 0"><label><input type="checkbox" id="v_req" ${v.requireLocation?'checked':''}> Yêu cầu xác minh vị trí (tùy chọn: bật thì người chơi phải đang ở gần sân khi quét; cần cài vị trí sân ở trên)</label></p>
    <p><button class="pri" onclick="saveVenue()">Lưu cài đặt</button></p>`;
-  loadQR().then(()=>{for(const [id,sz] of [['qrbox',200],['qrbig',320]]){const el=document.getElementById(id);if(el){el.innerHTML='';new QRCode(el,{text:attUrl(),width:sz,height:sz,correctLevel:QRCode.CorrectLevel.M})}}}).catch(e=>{const el=$('#qrbox');if(el)el.innerHTML='<span class="warn">'+esc(e.message)+'</span>'})}
+  loadQR().then(()=>{for(const [id,sz] of [['qrbox',200],['qrbig',320]]){const el=document.getElementById(id);if(el){el.innerHTML='';new QRCode(el,{text:qrText(),width:sz,height:sz,correctLevel:QRCode.CorrectLevel.M})}}}).catch(e=>{const el=$('#qrbox');if(el)el.innerHTML='<span class="warn">'+esc(e.message)+'</span>'})}
 function printQR(){document.body.classList.add('print-qr');window.print();setTimeout(()=>document.body.classList.remove('print-qr'),500)}
 async function rotateQR(){
   if(!confirm('Tạo mã QR mới? Mã đang dán tại sân sẽ HẾT HIỆU LỰC ngay, bạn cần in và dán mã mới.'))return;
@@ -452,9 +478,10 @@ function homeView(){
     <button class="homecard main" onclick="homeGo('reg')"><span class="hc-t">Đăng ký lịch sân</span><span class="hc-s">Chọn các ngày bạn chơi được trong tuần sau.</span><span class="hc-w">Tuần ${rng(regDefault())}</span></button>
     <button class="homecard" onclick="homeGo('sch')"><span class="hc-t">Xem lịch sử dụng sân</span><span class="hc-s">Xem ai chơi ngày nào, khung giờ sân của tuần này.</span><span class="hc-w">Tuần ${rng(schDefault())}</span></button>
    </div>
+   <button class="homecard scanhome" onclick="openScan()" style="width:100%;margin-top:14px"><span class="hc-t">Điểm danh tại sân</span><span class="hc-s">Đến sân rồi? Bấm vào đây và quét mã QR dán tại sân. Hệ thống tự ghi nhận bạn và giờ có mặt.</span></button>
    ${isAdmin()?`<div class="grp" style="margin:22px 2px 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em">Quản lý</div>
-   <div class="row"><button onclick="go('list')">Danh sách đăng ký</button><button onclick="go('courts')">Sân &amp; khung giờ</button><button onclick="go('attend')">Điểm danh</button><button onclick="go('users')">Tài khoản</button><button onclick="go('st')">Thống kê</button></div>`:''}
-   <p class="mute" style="margin-top:22px;font-size:13.5px">Đến sân chơi: dùng camera điện thoại <b>quét mã QR dán tại sân</b> để điểm danh (đăng nhập bằng chính tài khoản của bạn).</p>
+   <div class="row"><button onclick="go('list')">Danh sách đăng ký</button><button onclick="go('courts')">Sân &amp; khung giờ</button><button onclick="go('attend')">Quản lý điểm danh</button><button onclick="go('users')">Tài khoản</button><button onclick="go('st')">Thống kê</button></div>`:''}
+
   </div>`}
 function regParts(){
   const w=S.week,regs=Object.values(w.registrations);

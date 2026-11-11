@@ -22,6 +22,6 @@
 
 ## 4. Bật tính năng điểm danh bằng mã QR (làm một lần)
 1. Supabase → **SQL Editor** → New query → dán toàn bộ file `supabase/attendance.sql` → **Run**.
-2. Mở web bằng địa chỉ thật của CLB (không phải localhost), đăng nhập quản trị viên → **Lịch → Điểm danh**.
-3. **Đứng tại sân**, bấm "Lấy vị trí hiện tại của tôi" → **Lưu cài đặt**.
-4. Bấm **In mã QR**, dán tại sân.
+2. Đăng nhập quản trị viên → **Lịch → Quản lý điểm danh** → bấm **In mã QR**, dán tại sân.
+3. Người chơi: đăng nhập tài khoản của mình → **Điểm danh → Quét mã điểm danh** → hướng camera vào mã. Hệ thống tự ghi nhận người quét và giờ quét.
+4. (Tùy chọn) Bật "Yêu cầu xác minh vị trí" và cài vị trí sân để chỉ ghi nhận khi đang ở gần sân.
