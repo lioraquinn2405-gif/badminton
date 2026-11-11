@@ -359,7 +359,19 @@ async function go(k,force){
 // ================= Điểm danh bằng mã QR =================
 // Người chơi đăng nhập tài khoản của mình, bấm "Quét mã điểm danh" trong web rồi hướng camera vào mã dán tại sân.
 // Máy chủ tự ghi nhận danh tính (theo tài khoản đang đăng nhập) và thời điểm quét.
-let ciState={s:'idle'},scanStream=null,scanTimer=null;
+let ciState={s:'idle'},scanStream=null,scanTimer=null,TODAY=null,TODAY_AT=0;
+async function loadToday(){
+  TODAY_AT=Date.now();                       // đặt trước để không gọi lặp khi lỗi
+  const r=await apiTry('GET','/api/checkin/today');
+  if(r.ok){TODAY=r.json;if(tab==='home')render()}}
+function todayCard(){
+  const t=TODAY;if(!t)return '';
+  const when=`${DAYS[t.day]} ${fmt(t.week,t.day)}`;
+  if(t.record){const r=t.record;return `<div class="card mine" style="margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:nowrap"><div style="font-size:40px;line-height:1">✓</div><div>
+    <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;font-size:24px;text-transform:uppercase;line-height:1.05">Hôm nay bạn đã điểm danh</div>
+    <div style="margin-top:2px">${when} · lúc <b>${tmOf(r.at)}</b>${r.late?' · <b>đến muộn</b>':''}${r.off?' · ngoài lịch':''}${r.byAdmin?' · quản trị viên điểm danh hộ':''}</div></div></div></div>`}
+  if(t.scheduled)return `<div class="card" style="margin-bottom:14px;border-color:var(--hot)"><div class="row" style="justify-content:space-between"><div><b>Hôm nay bạn có buổi chơi</b>${t.times?' ('+t.times+')':''}<br><span class="warn">Chưa điểm danh</span></div><button class="pri" onclick="openScan()">Điểm danh</button></div></div>`;
+  return ''}
 const QR_PREFIX='CLBCHECKIN:';
 async function apiTry(m,p,b){
   try{const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();
@@ -396,7 +408,7 @@ async function sendScan(token){
     if(!pos){ciState={s:'err',msg:r.json.error,hint};render();return}
     r=await apiTry('POST','/api/checkin',{token,lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy});
     if(r.status===401)return}
-  if(r.ok){ciState={s:'ok',r:r.json};render();return}
+  if(r.ok){ciState={s:'ok',r:r.json};TODAY_AT=0;TODAY=null;render();return}
   ciState={s:'err',msg:r.json.error||'Điểm danh không thành công.',hint:''};render()}
 function scanView(){
   const st=ciState,tm=iso=>new Date(iso).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
@@ -475,9 +487,11 @@ async function markAtt(d,name,present){
 function homeGo(sec){weeks[sec]=sec==='sch'?schDefault():regDefault();if(curSec===sec)wk=weeks[sec];go(sec,true)}
 function homeView(){
   const rng=k=>fmt(k)+' – '+fmt(k,6);
+  if(Date.now()-TODAY_AT>20000)loadToday();
   return `<div style="max-width:620px;margin:3vh auto 0">
    <h1 style="font-size:22px;margin-bottom:2px">Xin chào, ${esc(ME.name)}</h1>
-   <p class="mute" style="margin:0 0 18px">Bạn muốn làm gì?</p>
+   <p class="mute" style="margin:0 0 14px">Bạn muốn làm gì?</p>
+   ${todayCard()}
    <div class="homegrid">
     <button class="homecard main" onclick="homeGo('reg')"><span class="hc-t">Đăng ký lịch sân</span><span class="hc-s">Chọn các ngày bạn chơi được trong tuần sau.</span><span class="hc-w">Tuần ${rng(regDefault())}</span></button>
     <button class="homecard" onclick="homeGo('sch')"><span class="hc-t">Xem lịch sử dụng sân</span><span class="hc-s">Xem ai chơi ngày nào, khung giờ sân của tuần này.</span><span class="hc-w">Tuần ${rng(schDefault())}</span></button>
