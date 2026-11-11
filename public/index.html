@@ -329,8 +329,8 @@ function render(){
   document.body.classList.remove('auth');
   const n=S?Object.keys(S.week.registrations).length:0;
   const items=[['',[['home','Trang chủ']]],...(isAdmin()
-   ?[['Đăng ký',[['reg','Đăng ký mới'],['list','Danh sách đăng ký',n]]],['Lịch',[['sch','Lịch tuần'],['scan','Quét mã điểm danh'],['attend','Quản lý điểm danh']]],['Cấu hình',[['courts','Sân & khung giờ'],['users','Tài khoản']]],['Báo cáo',[['st','Thống kê']]]]
-   :[['Lịch',[['reg','Đăng ký lịch'],['list','Danh sách đăng ký',(S&&S.registered||[]).length],['sch','Lịch tuần'],['scan','Quét mã điểm danh']]]])];
+   ?[['Đăng ký',[['reg','Đăng ký mới'],['list','Danh sách đăng ký',n]]],['Lịch',[['sch','Lịch tuần'],...(doneToday()?[]:[['scan','Quét mã điểm danh']]),['attend','Quản lý điểm danh']]],['Cấu hình',[['courts','Sân & khung giờ'],['users','Tài khoản']]],['Báo cáo',[['st','Thống kê']]]]
+   :[['Lịch',[['reg','Đăng ký lịch'],['list','Danh sách đăng ký',(S&&S.registered||[]).length],['sch','Lịch tuần'],...(doneToday()?[]:[['scan','Quét mã điểm danh']])]]])];
   $('#nav').innerHTML=items.map(([g,bs])=>(g?`<div class="grp">${g}</div>`:'')+bs.map(([k,l,c])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}${c!==undefined?`<span class="badge">${c}</span>`:''}</button>`).join('')).join('')
    +`<div class="grp">Tài khoản</div><div style="padding:0 10px 6px"><b>${esc(ME.name)}</b><br><span class="mute">${isAdmin()?'Quản trị viên':'Thành viên'} · ${esc(ME.username)}</span></div>
    <button class="${tab==='me'?'on':''}" onclick="go('me')">Tài khoản của tôi</button><button onclick="logout()">Đăng xuất</button>`;
@@ -364,14 +364,14 @@ async function loadToday(){
   TODAY_AT=Date.now();                       // đặt trước để không gọi lặp khi lỗi
   const r=await apiTry('GET','/api/checkin/today');
   if(r.ok){TODAY=r.json;if(tab==='home')render()}}
+const doneToday=()=>!!(TODAY&&TODAY.record);
 function todayCard(){
-  const t=TODAY;if(!t)return '';
-  const when=`${DAYS[t.day]} ${fmt(t.week,t.day)}`;
-  if(t.record){const r=t.record;return `<div class="card mine" style="margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:nowrap"><div style="font-size:40px;line-height:1">✓</div><div>
+  const t=TODAY,when=t?`${DAYS[t.day]} ${fmt(t.week,t.day)}`:'';
+  if(t&&t.record){const r=t.record;return `<div class="card mine" style="margin-bottom:14px"><div class="row" style="gap:14px;flex-wrap:nowrap"><div style="font-size:40px;line-height:1">✓</div><div>
     <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;font-size:24px;text-transform:uppercase;line-height:1.05">Hôm nay bạn đã điểm danh</div>
     <div style="margin-top:2px">${when} · lúc <b>${tmOf(r.at)}</b>${r.late?' · <b>đến muộn</b>':''}${r.off?' · ngoài lịch':''}${r.byAdmin?' · quản trị viên điểm danh hộ':''}</div></div></div></div>`}
-  if(t.scheduled)return `<div class="card" style="margin-bottom:14px;border-color:var(--hot)"><div class="row" style="justify-content:space-between"><div><b>Hôm nay bạn có buổi chơi</b>${t.times?' ('+t.times+')':''}<br><span class="warn">Chưa điểm danh</span></div><button class="pri" onclick="openScan()">Điểm danh</button></div></div>`;
-  return ''}
+  const sub=t&&t.scheduled?`Hôm nay bạn có buổi chơi${t.times?' ('+t.times+')':''}. <b style="color:var(--lime)">Chưa điểm danh.</b> Bấm vào đây và quét mã QR dán tại sân.`:'Đến sân rồi? Bấm vào đây và quét mã QR dán tại sân. Hệ thống tự ghi nhận bạn và giờ có mặt.';
+  return `<button class="homecard scanhome" onclick="openScan()" style="width:100%;margin-bottom:14px;min-height:0"><span class="hc-t">Điểm danh tại sân</span><span class="hc-s">${sub}</span></button>`}
 const QR_PREFIX='CLBCHECKIN:';
 async function apiTry(m,p,b){
   try{const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();
@@ -496,7 +496,6 @@ function homeView(){
     <button class="homecard main" onclick="homeGo('reg')"><span class="hc-t">Đăng ký lịch sân</span><span class="hc-s">Chọn các ngày bạn chơi được trong tuần sau.</span><span class="hc-w">Tuần ${rng(regDefault())}</span></button>
     <button class="homecard" onclick="homeGo('sch')"><span class="hc-t">Xem lịch sử dụng sân</span><span class="hc-s">Xem ai chơi ngày nào, khung giờ sân của tuần này.</span><span class="hc-w">Tuần ${rng(schDefault())}</span></button>
    </div>
-   <button class="homecard scanhome" onclick="openScan()" style="width:100%;margin-top:14px"><span class="hc-t">Điểm danh tại sân</span><span class="hc-s">Đến sân rồi? Bấm vào đây và quét mã QR dán tại sân. Hệ thống tự ghi nhận bạn và giờ có mặt.</span></button>
    ${isAdmin()?`<div class="grp" style="margin:22px 2px 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em">Quản lý</div>
    <div class="row"><button onclick="go('list')">Danh sách đăng ký</button><button onclick="go('courts')">Sân &amp; khung giờ</button><button onclick="go('attend')">Quản lý điểm danh</button><button onclick="go('users')">Tài khoản</button><button onclick="go('st')">Thống kê</button></div>`:''}
 
