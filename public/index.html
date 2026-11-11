@@ -442,7 +442,7 @@ function drawVenue(){
     <div style="flex:1;min-width:240px"><p style="margin:0 0 8px">Dán mã này <b>tại sân</b>. Người chơi <b>đăng nhập tài khoản của mình</b> rồi bấm <b>Điểm danh → Quét mã điểm danh</b> trong web và hướng camera vào mã. Hệ thống tự ghi nhận người quét và thời điểm quét.</p>
      <p class="mute" style="margin:0 0 8px">Đây <b>không phải đường link</b>: quét bằng camera điện thoại thông thường sẽ chỉ hiện ra dòng chữ, không điểm danh được. Chỉ quét được từ trong web, khi đã đăng nhập.</p>
      <p style="margin:0"><b>Mã QR này cố định</b>: in một lần, dán tại sân và dùng mãi, không tự đổi theo ngày hay theo lần đăng nhập.</p>
-     <details class="noprint" style="margin-top:10px"><summary class="mute" style="cursor:pointer">Nâng cao</summary><p class="mute" style="margin:6px 0">Chỉ dùng khi mã bị lộ ra ngoài. Mã cũ sẽ <b>hết hiệu lực ngay</b> và phải in, dán lại.</p><button onclick="rotateQR()" style="border-color:var(--hot);color:var(--warn)">Tạo mã mới (thay mã cố định)</button></details></div></div>
+</div></div>
    <div class="qrposter" id="qrposter"><h1>Điểm danh tại sân</h1><div id="qrbig"></div><ol><li>Mở web CLB, <b>đăng nhập tài khoản của bạn</b>.</li><li>Chọn <b>Điểm danh → Quét mã điểm danh</b>.</li><li>Hướng camera vào mã này.</li></ol><p>Chỉ điểm danh được cho chính tài khoản của bạn, trong giờ chơi.</p></div>
    <h3 style="margin:18px 0 8px">Vị trí sân &amp; thời gian điểm danh</h3>
    <p class="mute" style="margin:0 0 8px">${has?'Đã cài vị trí sân: '+v.lat.toFixed(5)+', '+v.lng.toFixed(5)+'.':'Chưa cài vị trí sân (chỉ cần khi bật xác minh vị trí bên dưới).'}</p>
@@ -452,10 +452,6 @@ function drawVenue(){
    <p><button class="pri" onclick="saveVenue()">Lưu cài đặt</button></p>`;
   loadQR().then(()=>{for(const [id,sz] of [['qrbox',200],['qrbig',320]]){const el=document.getElementById(id);if(el){el.innerHTML='';new QRCode(el,{text:qrText(),width:sz,height:sz,correctLevel:QRCode.CorrectLevel.M})}}}).catch(e=>{const el=$('#qrbox');if(el)el.innerHTML='<span class="warn">'+esc(e.message)+'</span>'})}
 function printQR(){document.body.classList.add('print-qr');window.print();setTimeout(()=>document.body.classList.remove('print-qr'),500)}
-async function rotateQR(){
-  if(!confirm('Tạo mã QR mới? Mã đang dán tại sân sẽ HẾT HIỆU LỰC ngay, bạn cần in và dán mã mới.'))return;
-  const r=await apiTry('POST','/api/venue/rotate');if(!r.ok){alert(r.json.error||'Lỗi');return}
-  VENUE=r.json.venue;QRTOKEN=r.json.token;drawVenue()}
 async function useHere(){
   try{const p=await getPos();$('#v_lat').value=p.coords.latitude.toFixed(6);$('#v_lng').value=p.coords.longitude.toFixed(6);alert('Đã lấy vị trí hiện tại (sai số khoảng '+Math.round(p.coords.accuracy)+' m). Bấm "Lưu cài đặt" để áp dụng.')}
   catch(e){alert('Không lấy được vị trí. Hãy bật định vị và cho phép trình duyệt truy cập vị trí.')}}
