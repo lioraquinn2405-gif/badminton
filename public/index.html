@@ -703,6 +703,7 @@ const periodLabel=()=>!statFrom&&!statTo?'Tất cả thời gian':'Từ '+(statF
 const dayOfDate=k=>(new Date(k+'T12:00').getDay()+6)%7;
 const wkEnd=k=>wkAddDays(k,6);
 const wkAddDays=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const capNote=()=>'Sức chứa trong báo cáo tính theo chuẩn '+STATS.perCourt+' người/sân.';
 function setRange(f,t){statFrom=f;statTo=t;statWeek=null;stats()}
 function applyRange(){const f=$('#st_from').value,t=$('#st_to').value;if(f&&t&&f>t){alert('"Từ ngày" phải trước hoặc bằng "Đến ngày"');return}setRange(f,t)}
 function monthRange(ym){if(!ym)return;const[y,m]=ym.split('-').map(Number);setRange(ym+'-01',ym+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'))}
@@ -729,7 +730,7 @@ function secData(key){
   if(key==='members')return {title:T,note:'"Được xếp / đăng ký" chỉ tính các buổi đúng ngày đã đăng ký; buổi được xếp thêm ngoài ngày đăng ký ghi riêng.',
     head:['Tên','Số tuần tham gia','Tổng buổi','Buổi / tuần','Đã đăng ký (ngày)','Được xếp / đăng ký','Xếp thêm ngoài đăng ký','Buổi có mặt','Tuần đủ tối thiểu'],
     rows:s.members.map(m=>[m.name,m.weeks,m.sessions,m.weeks?m.avgPerWeek.toFixed(1):'—',m.registeredDays,m.registeredDays?pct(m.attendRate):'—',m.added,m.attended,m.regWeeks?m.metMin+'/'+m.regWeeks:'—'])};
-  if(key==='weekdays')return {title:T,note:'Chỉ tính các buổi đã phân lịch. Lấp đầy trên 100% là có ngày nới quá 8 người/sân.',
+  if(key==='weekdays')return {title:T,note:'Chỉ tính các buổi đã phân lịch. Lấp đầy trên 100% nghĩa là số người được xếp vượt mức chuẩn '+s.perCourt+' người/sân.',
     head:['Thứ','Số buổi','Đăng ký','Tham gia','Sức chứa','Lấp đầy'],
     rows:s.days.map((d,i)=>[DAYS[i],d.weeks,d.reg,d.used,d.cap,d.cap?pct(d.fill):'—']).filter(r=>r[1])};
 }
@@ -748,11 +749,11 @@ async function stats(){
   const keys=s.weeks.map(w=>w.week);
   if(!statWeek||!keys.includes(statWeek)){statWeek=keys.includes(wk)?wk:(keys.filter(k=>k<=schDefault()).pop()||keys[keys.length-1]||null);STATW=null}
   const o=s.overall;
-  $('#view').innerHTML=`<div class="printhead"><h1>Báo cáo thống kê CLB cầu lông</h1><div>${periodLabel()} · In lúc ${new Date().toLocaleString('vi-VN')}</div></div>
+  $('#view').innerHTML=`<div class="printhead"><h1>Báo cáo thống kê CLB cầu lông</h1><div>${periodLabel()} · In lúc ${new Date().toLocaleString('vi-VN')}</div><div>${capNote()}</div></div>
   <div class="card noprint"><h2>Thống kê</h2>
    <div class="row"><label>Từ ngày <input type="date" id="st_from" value="${statFrom}"></label><label>Đến ngày <input type="date" id="st_to" value="${statTo}"></label><button class="pri" onclick="applyRange()">Xem</button></div>
    <div class="row" style="margin-top:8px"><button onclick="monthShift(0)">Tháng này</button><button onclick="monthShift(-1)">Tháng trước</button><label>Chọn tháng <input type="month" value="${statFrom&&statFrom.slice(0,7)===statTo.slice(0,7)?statFrom.slice(0,7):''}" onchange="monthRange(this.value)"></label><button onclick="setRange('','')">Tất cả thời gian</button></div>
-   <p style="margin:10px 0 0">Đang xem: <b>${periodLabel()}</b></p>
+   <p style="margin:10px 0 0">Đang xem: <b>${periodLabel()}</b></p><p class="mute" style="margin:2px 0 0">${capNote()}</p>
    <div class="printpick"><b>Chọn mục để in hoặc xuất Excel:</b><div class="row">${Object.keys(SEC_NAMES).map(k=>`<label class="pickone"><input type="checkbox" ${statSel.has(k)?'checked':''} onchange="this.checked?statSel.add('${k}'):statSel.delete('${k}')"> ${SEC_NAMES[k]}</label>`).join('')}</div>
    <div class="row" style="margin-top:8px"><button class="pri" onclick="printSecs()">In các mục đã chọn</button><button onclick="excelSecs()">Xuất Excel các mục đã chọn</button></div></div></div>
   <div class="card kpi"><div><b>${o.weeks}</b>tuần đã phân lịch</div><div><b>${o.sessions}</b>buổi đã phân lịch</div><div><b>${o.reg}</b>lượt đăng ký (người-ngày)</div><div><b>${o.used}</b>lượt tham gia</div><div><b>${pc(o.response)}</b>mức đáp ứng chung</div><div><b>${o.present}</b>lượt có mặt</div></div>
@@ -769,7 +770,7 @@ function printSecs(keys){
   if(!parts.length){alert('Mục này chưa có dữ liệu để in');return}
   let area=document.getElementById('printarea');
   if(!area){area=document.createElement('div');area.id='printarea';document.body.appendChild(area)}
-  area.innerHTML=`<div class="printhead"><h1>Báo cáo thống kê CLB cầu lông</h1><div>${periodLabel()} · In lúc ${new Date().toLocaleString('vi-VN')}</div></div>`+parts.join('').replace(/ id="[^"]*"/g,'');
+  area.innerHTML=`<div class="printhead"><h1>Báo cáo thống kê CLB cầu lông</h1><div>${periodLabel()} · In lúc ${new Date().toLocaleString('vi-VN')}</div><div>${capNote()}</div></div>`+parts.join('').replace(/ id="[^"]*"/g,'');
   document.body.classList.add('print-sel');
   window.addEventListener('afterprint',()=>{document.body.classList.remove('print-sel');area.innerHTML=''},{once:true});
   window.print()}
@@ -785,7 +786,7 @@ async function loadStatWeek(k){
   <div class="card"><h2>Người / buổi và người / sân</h2><table class="stack"><tr><th>Buổi</th><th class="num">Sân</th><th class="num">Chỗ</th><th class="num">Đăng ký</th><th class="num">Tham gia</th><th class="num">Đăng ký / sân</th><th class="num">Tham gia / sân</th><th class="num">Đáp ứng</th><th class="num">Còn trống</th><th class="num">Chưa được xếp</th><th class="num">Có mặt (điểm danh)</th></tr>
   ${d.perDay.map(x=>`<tr><td><b>${DAYS[x.day]} ${fmt(k,x.day)}</b>${x.times.length?' <span class="mute">'+esc(x.times.join(' · '))+'</span>':''}</td><td class="num" data-l="Sân">${x.courts}</td><td class="num" data-l="Chỗ">${x.cap}</td><td class="num" data-l="Đăng ký">${x.reg}</td><td class="num" data-l="Tham gia">${x.part==null?'—':x.part}</td><td class="num" data-l="Đăng ký/sân">${nz(x.regPerCourt)}</td><td class="num" data-l="Tham gia/sân">${nz(x.partPerCourt)}</td><td class="num" data-l="Đáp ứng">${pc(x.response)}</td><td class="num" data-l="Còn trống">${x.free==null?'—':x.free}</td><td class="num${x.short?' warn':''}" data-l="Chưa được xếp">${x.short==null?'—':x.short}</td><td class="num" data-l="Có mặt">${x.present}${x.part?' <span class="mute">('+pc(x.presentRate)+')</span>':''}${x.extra?' <span class="mute">+'+x.extra+' ngoài lịch</span>':''}</td></tr>`).join('')}
   <tr style="font-weight:800"><td>Cả tuần</td><td class="num" data-l="Sân">${t.courts}</td><td class="num" data-l="Chỗ">${t.cap}</td><td class="num" data-l="Đăng ký">${t.reg}</td><td class="num" data-l="Tham gia">${t.part==null?'—':t.part}</td><td class="num" data-l="Đăng ký/sân">${nz(t.regPerCourt)}</td><td class="num" data-l="Tham gia/sân">${nz(t.partPerCourt)}</td><td class="num" data-l="Đáp ứng">${pc(t.response)}</td><td class="num" data-l="Còn trống">${t.part==null?'—':Math.max(0,t.cap-t.part)}</td><td class="num" data-l="Chưa được xếp">${t.part==null?'—':Math.max(0,t.reg-t.part)}</td><td class="num" data-l="Có mặt">${t.present}${t.part?' <span class="mute">('+pc(t.presentRate)+')</span>':''}${t.extra?' <span class="mute">+'+t.extra+' ngoài lịch</span>':''}</td></tr></table>
-  <p class="mute" style="margin:8px 0 0">Trung bình mỗi buổi: <b>${nz(t.regPerSession)}</b> người đăng ký, <b>${nz(t.partPerSession)}</b> người tham gia. Mỗi sân tính ${S&&S.settings?S.settings.perCourt:8} người; đáp ứng = tham gia / đăng ký.</p></div>
+  <p class="mute" style="margin:8px 0 0">Trung bình mỗi buổi: <b>${nz(t.regPerSession)}</b> người đăng ký, <b>${nz(t.partPerSession)}</b> người tham gia. Sức chứa tính theo chuẩn ${d.perCourt} người/sân; đáp ứng = tham gia / đăng ký.</p></div>
   <div class="card" id="statmembers">${statMembersHtml()}</div>`}
 // ---- Xuất Excel: file .xls dạng bảng (mở được bằng Excel, LibreOffice; giữ nguyên tiếng Việt)
 const xe=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -808,7 +809,7 @@ function excelSecs(keys){
   if(!keys.length){alert('Hãy tick ít nhất một mục để xuất');return}
   const secs=keys.flatMap(k=>{if(k==='week')return STATW?weekSecs().map(x=>({...x,title:x.title+' ('+fmt(STATW.week)+' – '+fmt(STATW.week,6)+')'})):[];const t=secData(k);return [{title:t.title,head:t.head,rows:t.foot?[...t.rows,t.foot]:t.rows}]});
   if(!secs.length){alert('Mục này chưa có dữ liệu để xuất');return}
-  saveXls('thong-ke-'+(keys.length===1?keys[0]:'bao-cao')+(statFrom||statTo?'-'+(statFrom||'dau')+'_'+(statTo||'nay'):'')+'.xls',xlsHtml('Thống kê CLB cầu lông - '+periodLabel(),secs))}
+  saveXls('thong-ke-'+(keys.length===1?keys[0]:'bao-cao')+(statFrom||statTo?'-'+(statFrom||'dau')+'_'+(statTo||'nay'):'')+'.xls',xlsHtml('Thống kê CLB cầu lông - '+periodLabel()+' (sức chứa chuẩn '+STATS.perCourt+' người/sân)',secs))}
 function setStatFilter(k){statFilter=k;const el=$('#statmembers');if(el)el.innerHTML=statMembersHtml()}
 function statMembersHtml(){
   const d=STATW,all=d.members,n=m=>m.regDays.length;
