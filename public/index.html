@@ -237,7 +237,6 @@ tr.tfoot{font-weight:800}
 }
 aside button.mybal,.topbar button.mybal{background:var(--lime);color:#08241B;border:0;border-radius:10px;font-weight:800;text-align:left;white-space:nowrap}
 aside button.mybal{display:block;margin:0 8px 6px;padding:6px 12px;width:auto;font-size:18px}
-.mybal small{font-size:12px;font-weight:600}
 aside button.mybal.low,.topbar button.mybal.low{background:var(--hot)}
 button.mybal[hidden]{display:none!important}
 @media(max-width:760px){
@@ -246,7 +245,7 @@ button.mybal[hidden]{display:none!important}
  .topbar b{margin-right:auto}
  body.hasbal .topbar b{font-size:17px}
 }
-@media(max-width:420px){body.hasbal .topbar b{font-size:0}.mybal small{font-size:11px}}
+@media(max-width:420px){body.hasbal .topbar b{font-size:0}}
 
 /* ===== In báo cáo ===== */
 .printhead{display:none}
@@ -589,7 +588,7 @@ const todayIso=()=>iso(new Date());
 function showBalance(){
   const f=MYFUND,on=!!(ME&&f&&f.ready&&f.paid);
   document.body.classList.toggle('hasbal',on);
-  document.querySelectorAll('.mybal').forEach(b=>{b.hidden=!on;if(on){b.innerHTML='<small>Quỹ còn</small> '+vnd(f.balance);b.classList.toggle('low',f.balance<=0)}})}
+  document.querySelectorAll('.mybal').forEach(b=>{b.hidden=!on;if(on){b.textContent=vnd(f.balance);b.classList.toggle('low',f.balance<=0)}})}
 async function loadMyFund(){FUND_AT=Date.now();const r=await apiTry('GET','/api/fund/me');if(r.ok){MYFUND=r.json;showBalance();if(['home','reg','myfund'].includes(tab)&&!(tab==='reg'&&document.querySelectorAll('#dsel input:checked').length))render()}}
 // tình trạng quỹ của mình: '' nếu ổn hoặc chưa bật
 function fundIssue(){const f=MYFUND;if(!f||!f.ready)return '';
