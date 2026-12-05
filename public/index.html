@@ -197,6 +197,7 @@ button.absbtn{margin-left:auto;padding:3px 12px;min-height:32px!important;backgr
 .pickname{display:flex;gap:8px;align-items:center}.pickname input{width:18px;height:18px;accent-color:var(--pri)}
 .kpi.fundkpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .kpi.fundkpi b{font-size:1.7rem;white-space:nowrap}
+@media(max-width:420px){.kpi.fundkpi{grid-template-columns:1fr 1fr}.kpi.fundkpi b{font-size:1.45rem}.kpi.fundkpi div{min-width:0}}
 select.rolesel{border:2px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--card);color:inherit;font:inherit}
 em.att{font-style:normal;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:auto}
 em.att.ok{background:var(--lime);color:#08241B}em.att.no{background:var(--hot);color:#08241B}
@@ -234,6 +235,19 @@ tr.tfoot{font-weight:800}
  .sday .plist li em.att{margin:0 0 0 20px!important;font-size:11px;padding:0 5px;order:3}
  .sday .sd-add{padding:0 8px 8px}
 }
+aside button.mybal,.topbar button.mybal{background:var(--lime);color:#08241B;border:0;border-radius:10px;font-weight:800;text-align:left;white-space:nowrap}
+aside button.mybal{display:block;margin:0 8px 6px;padding:6px 12px;width:auto;font-size:18px}
+.mybal small{font-size:12px;font-weight:600}
+aside button.mybal.low,.topbar button.mybal.low{background:var(--hot)}
+button.mybal[hidden]{display:none!important}
+@media(max-width:760px){
+ aside button.mybal{display:none}
+ .topbar button.mybal{padding:4px 10px;min-height:36px;font-size:16px;margin-right:8px}
+ .topbar b{margin-right:auto}
+ body.hasbal .topbar b{font-size:17px}
+}
+@media(max-width:420px){body.hasbal .topbar b{font-size:0}.mybal small{font-size:11px}}
+
 /* ===== In báo cáo ===== */
 .printhead{display:none}
 @media print{
@@ -268,8 +282,8 @@ tr.tfoot{font-weight:800}
  .tfoot td{white-space:nowrap}
 }
 </style></head><body><div class="app">
-<div class="topbar"><b><svg width="26" height="26" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="38" r="8" fill="#D2FF3C"/><path d="M16 33 L6 6 M20 31 L16 3 M24 30 V1 M28 31 L32 3 M32 33 L42 6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/></svg> CLB Cầu lông</b><button id="menuBtn" onclick="document.body.classList.toggle('menu')" aria-label="Menu">☰ Menu</button></div>
-<aside><h1><svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="38" r="8" fill="#D2FF3C"/><path d="M16 33 L6 6 M20 31 L16 3 M24 30 V1 M28 31 L32 3 M32 33 L42 6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/></svg> CLB Cầu lông</h1><div id="nav"></div></aside>
+<div class="topbar"><button class="mybal" hidden onclick="go('myfund')" title="Xem Quỹ của tôi"></button><b><svg width="26" height="26" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="38" r="8" fill="#D2FF3C"/><path d="M16 33 L6 6 M20 31 L16 3 M24 30 V1 M28 31 L32 3 M32 33 L42 6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/></svg> CLB Cầu lông</b><button id="menuBtn" onclick="document.body.classList.toggle('menu')" aria-label="Menu">☰ Menu</button></div>
+<aside><button class="mybal" hidden onclick="go('myfund')" title="Xem Quỹ của tôi"></button><h1><svg width="30" height="30" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="38" r="8" fill="#D2FF3C"/><path d="M16 33 L6 6 M20 31 L16 3 M24 30 V1 M28 31 L32 3 M32 33 L42 6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/></svg> CLB Cầu lông</h1><div id="nav"></div></aside>
 <main><div id="view"></div></main>
 </div>
 <script>
@@ -374,6 +388,7 @@ function render(){
   if(tab!=='scan')stopCam();
   document.body.classList.remove('auth');
   const n=S?Object.keys(S.week.registrations).length:0;
+  showBalance();if(Date.now()-FUND_AT>20000)loadMyFund();
   const items=[['',[['home','Trang chủ']]],...(isAdmin()
    ?[['Đăng ký',[['reg','Đăng ký mới'],['list','Danh sách đăng ký',n]]],['Lịch',[['sch','Lịch tuần'],...(doneToday()?[]:[['scan','Quét mã điểm danh']]),['attend','Quản lý điểm danh']]],['Cấu hình',[['courts','Sân & khung giờ'],['users','Tài khoản']]],['Quỹ',[['fund','Quỹ CLB'],['myfund','Quỹ của tôi']]],['Báo cáo',[['st','Thống kê']]]]
    :[['Lịch',[['reg','Đăng ký lịch'],['list','Danh sách đăng ký',(S&&S.registered||[]).length],['sch','Lịch tuần'],...(doneToday()?[]:[['scan','Quét mã điểm danh']])]],['Quỹ',[...(canSeeFund()?[['fund','Quỹ CLB']]:[]),['myfund','Quỹ của tôi']]]])];
@@ -570,7 +585,12 @@ let MYFUND=null,FUND_AT=0,FUND=null,fundSel=new Set(),fundOpen=null;
 const vnd=n=>(n<0?'-':'')+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'đ';
 const dmy=k=>k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
 const todayIso=()=>iso(new Date());
-async function loadMyFund(){FUND_AT=Date.now();const r=await apiTry('GET','/api/fund/me');if(r.ok){MYFUND=r.json;if(['home','reg','myfund'].includes(tab)&&!(tab==='reg'&&document.querySelectorAll('#dsel input:checked').length))render()}}
+// số tiền còn lại của chính mình, luôn nằm ở góc trên bên trái (hiện sau khi đã đóng quỹ)
+function showBalance(){
+  const f=MYFUND,on=!!(ME&&f&&f.ready&&f.paid);
+  document.body.classList.toggle('hasbal',on);
+  document.querySelectorAll('.mybal').forEach(b=>{b.hidden=!on;if(on){b.innerHTML='<small>Quỹ còn</small> '+vnd(f.balance);b.classList.toggle('low',f.balance<=0)}})}
+async function loadMyFund(){FUND_AT=Date.now();const r=await apiTry('GET','/api/fund/me');if(r.ok){MYFUND=r.json;showBalance();if(['home','reg','myfund'].includes(tab)&&!(tab==='reg'&&document.querySelectorAll('#dsel input:checked').length))render()}}
 // tình trạng quỹ của mình: '' nếu ổn hoặc chưa bật
 function fundIssue(){const f=MYFUND;if(!f||!f.ready)return '';
   if(!f.paid)return `Bạn <b>chưa đóng quỹ</b> CLB (${vnd(f.contribution)}). Từ ${dmy(f.startDate)} chưa đóng quỹ thì không đăng ký lịch được.`;
@@ -616,7 +636,7 @@ function fundHtml(){
   if(!F.ready)return `<div class="card" style="border-color:var(--hot)"><h2>Quỹ CLB chưa bật</h2><p>Cần chạy file <b>supabase/fund.sql</b> một lần trong Supabase (SQL Editor). Trong lúc chưa chạy, không ai bị chặn đăng ký hay bị trừ tiền.</p></div>`;
   const unpaid=F.members.filter(m=>!m.paid).length,q=x=>JSON.stringify(x).replace(/"/g,'&quot;');
   return `<div class="printhead"><h1>Quỹ CLB cầu lông</h1><div>In lúc ${new Date().toLocaleString('vi-VN')}</div></div>
-  ${adm?'':'<div class="card noprint"><b>Bạn đang xem với quyền Thủ quỹ</b> (chỉ xem). Thu tiền, phạt và ghi khoản chi do quản trị viên thực hiện.</div>'}
+  ${adm?'':'<div class="card noprint"><b>Quyền Thủ quỹ</b>: bạn được xem và <b>trừ tiền phạt</b>. Thu tiền, ghi khoản chi và đổi mức phạt do quản trị viên thực hiện.</div>'}
   <div class="card kpi fundkpi"><div><b>${vnd(F.totals.paid)}</b>tổng đã thu</div><div><b>${vnd(F.totals.fined)}</b>tổng tiền phạt</div><div><b>${vnd(F.totals.spent)}</b>đã chi tiêu</div><div><b>${vnd(F.totals.paid-F.totals.spent)}</b>tiền quỹ đang giữ</div><div><b>${vnd(F.totals.paid-F.totals.fined)}</b>số dư của thành viên</div><div><b>${F.members.length-unpaid}</b>người đã đóng</div><div><b>${unpaid}</b>người chưa đóng</div></div>
   ${F.today<c.startDate?`<div class="card noprint"><b>Chưa đến kỳ áp dụng.</b> Từ ${dmy(c.startDate)} mới bắt đầu trừ phạt và chặn đăng ký người chưa đóng quỹ. Hiện chỉ cần ghi nhận người đã đóng.</div>`:''}
   ${adm&&F.pending.length?`<div class="card noprint" style="border-color:var(--hot)"><h2>Buổi chưa có dữ liệu điểm danh (${F.pending.length})</h2><p class="mute">Không ai quét mã (nghỉ sân, quên dán mã…) nên hệ thống <b>chưa tự trừ ai</b>. Hãy chọn cách xử lý:</p>
@@ -625,7 +645,7 @@ function fundHtml(){
    ${adm?`<div class="row noprint" style="margin-bottom:8px"><button onclick="fundPickUnpaid()">Chọn người chưa đóng</button><button class="pri" onclick="fundPaySelected()">Ghi đã đóng ${vnd(c.contribution)} cho người đã chọn</button></div>`:''}
    <table class="stack"><tr><th>Họ tên</th><th class="num">Đã đóng</th><th class="num">Bị trừ</th><th class="num">Còn lại</th><th>Tình trạng</th><th class="noprint"></th></tr>
    ${F.members.map(m=>{const[st,cls]=fundStatus(m);return `<tr><td><label class="pickname">${adm?`<input type="checkbox" class="noprint fsel" value="${esc(m.username)}" ${fundSel.has(m.username)?'checked':''} onchange="this.checked?fundSel.add(this.value):fundSel.delete(this.value)"> `:''}<b>${esc(m.name)}</b></label></td><td class="num" data-l="Đã đóng">${vnd(m.paid)}</td><td class="num" data-l="Bị trừ">${vnd(m.fined)}</td><td class="num" data-l="Còn lại"><b>${vnd(m.balance)}</b></td><td data-l="Tình trạng"><span class="${cls}">${st}</span></td>
-    <td class="num act noprint">${adm?`<button onclick="fundPay(${q(m.username)})">Thu tiền</button> <button onclick="fundFineForm(${q(m.username)})">Phạt…</button> `:''}<button onclick="fundOpen=fundOpen===${q(m.username)}?null:${q(m.username)};$('#view').innerHTML=fundHtml()">Chi tiết</button></td></tr>${fundOpen===m.username?`<tr class="noprint"><td colspan="6">${fundEntries(m.username)}</td></tr>`:''}`}).join('')}</table></div>
+    <td class="num act noprint">${adm?`<button onclick="fundPay(${q(m.username)})">Thu tiền</button> `:''}<button onclick="fundFineForm(${q(m.username)})">Phạt…</button> <button onclick="fundOpen=fundOpen===${q(m.username)}?null:${q(m.username)};$('#view').innerHTML=fundHtml()">Chi tiết</button></td></tr>${fundOpen===m.username?`<tr class="noprint"><td colspan="6">${fundEntries(m.username)}</td></tr>`:''}`}).join('')}</table></div>
   ${fundExpenses()}
   ${adm?'':`<div class="card noprint"><h2>Quy định trừ quỹ</h2>${rulesList(c.rules)}</div>`}
   <div class="card noprint" id="fineform" hidden></div>
@@ -648,8 +668,8 @@ const fundRuleRow=r=>`<div class="row frule" data-id="${esc(r.id||'')}" style="m
 function fundEntries(u){
   const list=FUND.entries.filter(e=>e.username===u);
   if(!list.length)return '<span class="mute">Chưa có khoản nào.</span>';
-  return list.map(e=>`<div class="row" style="margin:4px 0;${e.voided?'opacity:.55;text-decoration:line-through':''}"><b>${dmy(e.date)}</b><span>${esc(e.label)}${e.note?' ('+esc(e.note)+')':''}</span><span class="mute">${esc(e.by||'')}</span><b style="margin-left:auto">${e.amount>0?'+':''}${vnd(e.amount)}</b>${isAdmin()?`<button onclick="fundVoid('${e.id}',${!e.voided})">${e.voided?'Khôi phục':(e.type==='pay'?'Hủy khoản thu':'Xóa phạt')}</button>`:''}</div>`).join('')}
-async function fundCall(method,path,body){const r=await apiTry(method,path,body);if(!r.ok){alert(r.json.error||'Lỗi');return false}FUND_AT=0;await fundPage();return r.json}
+  return list.map(e=>`<div class="row" style="margin:4px 0;${e.voided?'opacity:.55;text-decoration:line-through':''}"><b>${dmy(e.date)}</b><span>${esc(e.label)}${e.note?' ('+esc(e.note)+')':''}</span><span class="mute">${esc(e.by||'')}</span><b style="margin-left:auto">${e.amount>0?'+':''}${vnd(e.amount)}</b>${isAdmin()||(!e.ref&&e.type!=='pay'&&e.type!=='expense'&&e.by===ME.name&&(!e.voidedBy||e.voidedBy===ME.name))?`<button onclick="fundVoid('${e.id}',${!e.voided})">${e.voided?'Khôi phục':(e.type==='pay'?'Hủy khoản thu':'Xóa phạt')}</button>`:''}</div>`).join('')}
+async function fundCall(method,path,body){const r=await apiTry(method,path,body);if(!r.ok){alert(r.json.error||'Lỗi');return false}FUND_AT=0;loadMyFund();await fundPage();return r.json}
 function fundPay(u){const m=FUND.members.find(x=>x.username===u),v=prompt('Số tiền "'+m.name+'" đóng quỹ (đ):',FUND.config.contribution);if(v===null)return;fundCall('POST','/api/fund/pay',{username:u,amount:Number(String(v).replace(/\D/g,''))})}
 function fundPickUnpaid(){FUND.members.filter(m=>!m.paid).forEach(m=>fundSel.add(m.username));$('#view').innerHTML=fundHtml()}
 async function fundPaySelected(){
