@@ -25,3 +25,7 @@
 2. Đăng nhập quản trị viên → **Lịch → Quản lý điểm danh** → bấm **In mã QR**, dán tại sân.
 3. Người chơi: đăng nhập tài khoản của mình → **Điểm danh → Quét mã điểm danh** → hướng camera vào mã. Hệ thống tự ghi nhận người quét và giờ quét.
 4. (Tùy chọn) Bật "Yêu cầu xác minh vị trí" và cài vị trí sân để chỉ ghi nhận khi đang ở gần sân.
+
+## 5. Quỹ CLB & phạt (làm một lần)
+1. Supabase → **SQL Editor** → dán `supabase/fund.sql` → **Run** (cần chạy cả `supabase/attendance.sql` trước đó).
+2. Quản trị viên → **Quỹ CLB**: kiểm tra mức phạt, ngày bắt đầu áp dụng, ghi nhận người đã đóng quỹ.
