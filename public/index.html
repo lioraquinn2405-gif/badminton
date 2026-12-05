@@ -247,6 +247,23 @@ button.mybal[hidden]{display:none!important}
 }
 @media(max-width:420px){body.hasbal .topbar b{font-size:0}}
 
+/* ===== Trang chủ trên điện thoại: mọi ô nằm trong một màn hình, không phải lướt ===== */
+@media screen and (max-width:760px){
+ .home{margin-top:0!important}
+ .home h1{font-size:19px!important;margin:0 0 8px!important}
+ .home .homeask{display:none}
+ .home .card{padding:10px 12px;margin-bottom:8px!important}
+ .home .homecard{min-height:0;padding:12px 16px;gap:3px;border-radius:16px}
+ .home .homecard .hc-t{font-size:25px}
+ .home .homecard .hc-s{font-size:13px;line-height:1.35}
+ .home .homecard .hc-w{margin-top:4px;font-size:11.5px;padding:2px 10px}
+ .home .scanhome{margin-bottom:8px!important}
+ .home .homegrid{gap:8px}
+ .home>p{margin-top:8px!important}
+ .home .grp{margin:10px 2px 6px!important}
+ .home .homeadm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+ .home .homeadm button{font-size:12.5px;padding:6px 4px;line-height:1.25}
+}
 /* ===== In báo cáo ===== */
 .printhead{display:none}
 @media print{
@@ -695,9 +712,9 @@ function homeGo(sec){weeks[sec]=sec==='sch'?schDefault():regDefault();if(curSec=
 function homeView(){
   const rng=k=>fmt(k)+' – '+fmt(k,6);
   if(Date.now()-TODAY_AT>20000)loadToday();
-  return `<div style="max-width:620px;margin:3vh auto 0">
+  return `<div class="home" style="max-width:620px;margin:3vh auto 0">
    <h1 style="font-size:22px;margin-bottom:2px">Xin chào, ${esc(ME.name)}</h1>
-   <p class="mute" style="margin:0 0 14px">Bạn muốn làm gì?</p>
+   <p class="mute homeask" style="margin:0 0 14px">Bạn muốn làm gì?</p>
    ${todayCard()}
    ${fundWarn()}
    <div class="homegrid">
@@ -706,7 +723,7 @@ function homeView(){
    </div>
    ${ME.role==='treasurer'?'<p style="margin-top:14px"><button class="pri" onclick="go(\'fund\')">Xem Quỹ CLB (thủ quỹ)</button></p>':''}
    ${isAdmin()?`<div class="grp" style="margin:22px 2px 8px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em">Quản lý</div>
-   <div class="row"><button onclick="go('list')">Danh sách đăng ký</button><button onclick="go('courts')">Sân &amp; khung giờ</button><button onclick="go('attend')">Quản lý điểm danh</button><button onclick="go('fund')">Quỹ CLB</button><button onclick="go('users')">Tài khoản</button><button onclick="go('st')">Thống kê</button></div>`:''}
+   <div class="row homeadm"><button onclick="go('list')">Danh sách đăng ký</button><button onclick="go('courts')">Sân &amp; khung giờ</button><button onclick="go('attend')">Quản lý điểm danh</button><button onclick="go('fund')">Quỹ CLB</button><button onclick="go('users')">Tài khoản</button><button onclick="go('st')">Thống kê</button></div>`:''}
 
   </div>`}
 function regParts(){
