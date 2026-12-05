@@ -411,7 +411,7 @@ let ciState={s:'idle'},scanStream=null,scanTimer=null,TODAY=null,TODAY_AT=0;
 async function loadToday(){
   TODAY_AT=Date.now();                       // đặt trước để không gọi lặp khi lỗi
   const r=await apiTry('GET','/api/checkin/today');
-  if(r.ok){TODAY=r.json;if(tab==='home')render()}}
+  if(r.ok){TODAY=r.json;if(!TODAY.record)nativeQR().then(d=>{if(!d)loadJsQR().catch(()=>{})});if(tab==='home')render()}}
 const doneToday=()=>!!(TODAY&&TODAY.record);
 function todayCard(){
   const t=TODAY,when=t?`${DAYS[t.day]} ${fmt(t.week,t.day)}`:'';
@@ -426,35 +426,70 @@ async function apiTry(m,p,b){
     if(r.status===401){ME=null;showAuth();return {ok:false,status:401,json:j}}
     return {ok:r.ok,status:r.status,json:j}}
   catch(e){return {ok:false,status:0,json:{error:'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'}}}}
-function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej({code:0});navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
-function loadJsQR(){return new Promise((res,rej)=>{if(window.jsQR)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.onload=res;sc.onerror=()=>rej(new Error('Không tải được bộ đọc mã QR (cần kết nối Internet).'));document.head.appendChild(sc)})}
-function stopCam(){clearInterval(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
+function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej({code:0});navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:20000,maximumAge:30000})})}
+let jsqrLoading=null;
+function loadJsQR(){
+  if(window.jsQR)return Promise.resolve();
+  return jsqrLoading||(jsqrLoading=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.onload=res;sc.onerror=()=>{jsqrLoading=null;sc.remove();rej(new Error('Không tải được bộ đọc mã QR (cần kết nối Internet).'))};document.head.appendChild(sc)}))}
+// Bộ đọc QR có sẵn trong máy (Chrome Android...) nhanh hơn nhiều; máy không có thì dùng jsQR.
+async function nativeQR(){
+  try{if(window.BarcodeDetector&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))return new BarcodeDetector({formats:['qr_code']})}catch(e){}
+  return null}
+// jsQR: đọc phần giữa khung hình (đúng ô vuông người dùng nhìn thấy) đã thu nhỏ; thỉnh thoảng đọc cả khung hình.
+function readFrame(v,c,x,n){
+  const w=v.videoWidth,h=v.videoHeight,full=n%5===4,side=Math.min(w,h),sw=full?w:side,sh=full?h:side,k=Math.min(1,(full?960:600)/Math.max(sw,sh));
+  const cw=Math.round(sw*k),ch=Math.round(sh*k);if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
+  x.drawImage(v,(w-sw)/2,(h-sh)/2,sw,sh,0,0,cw,ch);
+  const code=jsQR(x.getImageData(0,0,cw,ch).data,cw,ch,{inversionAttempts:'dontInvert'});
+  return code&&code.data}
+function stopCam(){clearTimeout(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
+let scanPos=null;   // vị trí lấy sẵn trong lúc đang quét (chỉ khi CLB bật xác minh vị trí)
 async function openScan(){
   ciState={s:'cam',note:''};tab='scan';document.body.classList.remove('menu');render();
-  try{await loadJsQR()}catch(e){ciState={s:'err',msg:e.message};render();return}
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ciState={s:'err',msg:'Trình duyệt này không mở được camera. Hãy dùng Chrome hoặc Safari bản mới, mở web bằng địa chỉ https.'};render();return}
-  try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
-  catch(e){ciState={s:'err',msg:'Không mở được camera. Hãy cho phép trình duyệt dùng camera (Cài đặt trình duyệt → Quyền của trang web → Camera) rồi bấm "Quét lại".'};render();return}
-  const v=document.getElementById('scanvideo');if(!v||tab!=='scan'){stopCam();return}
-  v.srcObject=scanStream;v.setAttribute('playsinline','true');v.muted=true;try{await v.play()}catch(e){}
-  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let lastWrong=0;
-  scanTimer=setInterval(()=>{
-    if(v.readyState<2||!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);
-    const img=x.getImageData(0,0,c.width,c.height),code=window.jsQR&&jsQR(img.data,c.width,c.height,{inversionAttempts:'dontInvert'});
-    if(!code||!code.data)return;
-    if(code.data.startsWith(QR_PREFIX)){stopCam();sendScan(code.data.slice(QR_PREFIX.length))}
-    else if(Date.now()-lastWrong>2500){lastWrong=Date.now();const n=document.getElementById('scannote');if(n)n.textContent='Đây không phải mã điểm danh của CLB. Hãy quét đúng mã dán tại sân.'}
-  },250)}
+  stopCam();
+  scanPos=TODAY&&TODAY.needLocation?getPos().catch(()=>null):null;
+  const fail=msg=>{stopCam();ciState={s:'err',msg};render()};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return fail('Trình duyệt này không mở được camera. Hãy dùng Chrome hoặc Safari bản mới, mở web bằng địa chỉ https.');
+  // chuẩn bị bộ đọc mã và mở camera CÙNG LÚC
+  const reader=nativeQR().then(async d=>{if(!d)await loadJsQR();return {d}}).catch(error=>({error}));
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){return fail('Không mở được camera. Hãy cho phép trình duyệt dùng camera (Cài đặt trình duyệt → Quyền của trang web → Camera) rồi bấm "Quét lại".')}
+  const v=document.getElementById('scanvideo');if(!v||tab!=='scan'){stream.getTracks().forEach(t=>t.stop());return}
+  stopCam();scanStream=stream;
+  try{stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}
+  v.srcObject=stream;v.setAttribute('playsinline','true');v.muted=true;try{await v.play()}catch(e){}
+  const r=await reader;if(scanStream!==stream)return;
+  if(r.error)return fail(r.error.message);
+  let detector=r.d;
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});let lastWrong=0,n=0;
+  const tick=async()=>{
+    if(scanStream!==stream)return;
+    if(tab!=='scan'||!v.isConnected)return stopCam();
+    let data='';
+    if(v.readyState>=2&&v.videoWidth){
+      try{
+        if(detector){const found=await detector.detect(v);data=found.length?found[0].rawValue:''}
+        else data=readFrame(v,c,x,n++)}
+      catch(e){if(detector){detector=null;try{await loadJsQR()}catch(err){return fail(err.message)}}}}
+    if(scanStream!==stream)return;
+    if(data&&data.startsWith(QR_PREFIX)){stopCam();if(navigator.vibrate)navigator.vibrate(80);return sendScan(data.slice(QR_PREFIX.length))}
+    if(data&&Date.now()-lastWrong>2500){lastWrong=Date.now();const el=document.getElementById('scannote');if(el)el.textContent='Đây không phải mã điểm danh của CLB. Hãy quét đúng mã dán tại sân.'}
+    scanTimer=setTimeout(tick,60)};
+  tick()}
 async function sendScan(token){
-  ciState={s:'work',msg:'Đang điểm danh…'};render();
-  let r=await apiTry('POST','/api/checkin',{token});
+  ciState={s:'work',msg:'Đã đọc được mã. Đang điểm danh…'};render();
+  const body=p=>p?{token,lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}:{token};
+  let pos=null;
+  if(scanPos){ciState={s:'work',msg:'Đã đọc được mã. Đang xác định vị trí của bạn…'};render();pos=await scanPos;scanPos=null}
+  let r=await apiTry('POST','/api/checkin',body(pos));
   if(r.status===401)return;
   if(!r.ok&&r.json.needLocation){   // CLB bật xác minh vị trí: lấy vị trí rồi gửi lại
     ciState={s:'work',msg:'Đang xác định vị trí của bạn…'};render();
-    let pos=null,hint='Không lấy được vị trí. Hãy bật GPS/định vị rồi bấm "Quét lại".';
+    let hint='Không lấy được vị trí. Hãy bật GPS/định vị rồi bấm "Quét lại".';
     try{pos=await getPos()}catch(e){if(e&&e.code===1)hint='Trình duyệt đang chặn quyền vị trí. Hãy cho phép vị trí cho trang web này rồi bấm "Quét lại".'}
     if(!pos){ciState={s:'err',msg:r.json.error,hint};render();return}
-    r=await apiTry('POST','/api/checkin',{token,lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy});
+    r=await apiTry('POST','/api/checkin',body(pos));
     if(r.status===401)return}
   if(r.ok){ciState={s:'ok',r:r.json};TODAY_AT=0;TODAY=null;render();return}
   ciState={s:'err',msg:r.json.error||'Điểm danh không thành công.',hint:''};render()}
