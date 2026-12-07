@@ -644,11 +644,10 @@ async function fundPage(){
   FUND=r.json;$('#view').innerHTML=fundHtml()}
 const fundStatus=m=>!m.paid?['Chưa đóng','warn']:m.balance<=0?['Hết tiền','warn']:m.balance<=50000?['Sắp hết','warn']:['Đủ',''];
 function fundHtml(){
-  const F=FUND,c=F.config,adm=isAdmin();
+  const F=FUND,c=F.config,adm=canSeeFund();
   if(!F.ready)return `<div class="card" style="border-color:var(--hot)"><h2>Quỹ CLB chưa bật</h2><p>Cần chạy file <b>supabase/fund.sql</b> một lần trong Supabase (SQL Editor). Trong lúc chưa chạy, không ai bị chặn đăng ký hay bị trừ tiền.</p></div>`;
   const unpaid=F.members.filter(m=>!m.paid).length,q=x=>JSON.stringify(x).replace(/"/g,'&quot;');
   return `<div class="printhead"><h1>Quỹ CLB cầu lông</h1><div>In lúc ${new Date().toLocaleString('vi-VN')}</div></div>
-  ${adm?'':'<div class="card noprint"><b>Quyền Thủ quỹ</b>: bạn được xem và <b>trừ tiền phạt</b>. Thu tiền, ghi khoản chi và đổi mức phạt do quản trị viên thực hiện.</div>'}
   <div class="card kpi fundkpi"><div><b>${vnd(F.totals.paid)}</b>tổng đã thu</div><div><b>${vnd(F.totals.fined)}</b>tổng tiền phạt</div><div><b>${vnd(F.totals.spent)}</b>đã chi tiêu</div><div><b>${vnd(F.totals.paid-F.totals.spent)}</b>tiền quỹ đang giữ</div><div><b>${vnd(F.totals.paid-F.totals.fined)}</b>số dư của thành viên</div><div><b>${F.members.length-unpaid}</b>người đã đóng</div><div><b>${unpaid}</b>người chưa đóng</div></div>
   ${F.today<c.startDate?`<div class="card noprint"><b>Chưa đến kỳ áp dụng.</b> Từ ${dmy(c.startDate)} mới bắt đầu trừ phạt và chặn đăng ký người chưa đóng quỹ. Hiện chỉ cần ghi nhận người đã đóng.</div>`:''}
   ${adm&&F.pending.length?`<div class="card noprint" style="border-color:var(--hot)"><h2>Buổi chưa có dữ liệu điểm danh (${F.pending.length})</h2><p class="mute">Không ai quét mã (nghỉ sân, quên dán mã…) nên hệ thống <b>chưa tự trừ ai</b>. Hãy chọn cách xử lý:</p>
@@ -659,7 +658,6 @@ function fundHtml(){
    ${F.members.map(m=>{const[st,cls]=fundStatus(m);return `<tr><td><label class="pickname">${adm?`<input type="checkbox" class="noprint fsel" value="${esc(m.username)}" ${fundSel.has(m.username)?'checked':''} onchange="this.checked?fundSel.add(this.value):fundSel.delete(this.value)"> `:''}<b>${esc(m.name)}</b></label></td><td class="num" data-l="Đã đóng">${vnd(m.paid)}</td><td class="num" data-l="Bị trừ">${vnd(m.fined)}</td><td class="num" data-l="Còn lại"><b>${vnd(m.balance)}</b></td><td data-l="Tình trạng"><span class="${cls}">${st}</span></td>
     <td class="num act noprint">${adm?`<button onclick="fundPay(${q(m.username)})">Thu tiền</button> `:''}<button onclick="fundFineForm(${q(m.username)})">Phạt…</button> <button onclick="fundOpen=fundOpen===${q(m.username)}?null:${q(m.username)};$('#view').innerHTML=fundHtml()">Chi tiết</button></td></tr>${fundOpen===m.username?`<tr class="noprint"><td colspan="6">${fundEntries(m.username)}</td></tr>`:''}`}).join('')}</table></div>
   ${fundExpenses()}
-  ${adm?'':`<div class="card noprint"><h2>Quy định trừ quỹ</h2>${rulesList(c.rules)}</div>`}
   <div class="card noprint" id="fineform" hidden></div>
   ${adm?`<div class="card noprint"><h2>Mức phạt &amp; cài đặt</h2>
    <div class="row"><label>Quỹ mỗi người <input type="number" id="f_contrib" value="${c.contribution}" step="10000" min="0" style="width:120px"></label><label>Bắt đầu áp dụng <input type="date" id="f_start" value="${c.startDate}"></label></div>
@@ -667,7 +665,7 @@ function fundHtml(){
    <p class="mute">Đặt 0đ để tạm không phạt mục đó. "Tự động" = hệ thống tự trừ; các mục còn lại quản trị viên bấm "Phạt…". Đổi mức phạt chỉ áp dụng cho các lần sau, khoản đã trừ giữ nguyên.</p>
    <div class="row"><button onclick="fundAddRule()">+ Thêm mức phạt</button><button class="pri" onclick="fundSave()">Lưu cài đặt</button></div></div>`:''}`}
 function fundExpenses(){
-  const list=FUND.entries.filter(e=>e.type==='expense'&&!e.voided),adm=isAdmin();
+  const list=FUND.entries.filter(e=>e.type==='expense'&&!e.voided),adm=canSeeFund();
   return `<div class="card"><h2>Chi tiêu từ quỹ</h2>
   ${adm?`<div class="row noprint" style="margin-bottom:10px"><label>Ngày <input type="date" id="x_date" value="${FUND.today}"></label><input type="text" id="x_label" placeholder="Nội dung chi (liên hoan, thuê sân…)" maxlength="120" style="flex:1;min-width:220px"><input type="number" id="x_amount" placeholder="Số tiền" min="1000" step="1000" style="width:140px"><button class="pri" onclick="fundSpend()">Ghi khoản chi</button></div>`:''}
   ${list.length?`<table class="stack"><tr><th>Ngày</th><th>Nội dung</th><th class="num">Số tiền</th><th>Người ghi</th>${adm?'<th class="noprint"></th>':''}</tr>${list.map(e=>`<tr><td><b>${dmy(e.date)}</b></td><td data-l="Nội dung">${esc(e.label)}</td><td class="num" data-l="Số tiền">${vnd(-e.amount)}</td><td data-l="Người ghi">${esc(e.by||'')}</td>${adm?`<td class="num act noprint"><button onclick="fundVoid('${e.id}',true)">Hủy khoản chi</button></td>`:''}</tr>`).join('')}</table>`:'<span class="mute">Chưa có khoản chi nào.</span>'}</div>`}
@@ -680,7 +678,7 @@ const fundRuleRow=r=>`<div class="row frule" data-id="${esc(r.id||'')}" style="m
 function fundEntries(u){
   const list=FUND.entries.filter(e=>e.username===u);
   if(!list.length)return '<span class="mute">Chưa có khoản nào.</span>';
-  return list.map(e=>`<div class="row" style="margin:4px 0;${e.voided?'opacity:.55;text-decoration:line-through':''}"><b>${dmy(e.date)}</b><span>${esc(e.label)}${e.note?' ('+esc(e.note)+')':''}</span><span class="mute">${esc(e.by||'')}</span><b style="margin-left:auto">${e.amount>0?'+':''}${vnd(e.amount)}</b>${isAdmin()||(!e.ref&&e.type!=='pay'&&e.type!=='expense'&&e.by===ME.name&&(!e.voidedBy||e.voidedBy===ME.name))?`<button onclick="fundVoid('${e.id}',${!e.voided})">${e.voided?'Khôi phục':(e.type==='pay'?'Hủy khoản thu':'Xóa phạt')}</button>`:''}</div>`).join('')}
+  return list.map(e=>`<div class="row" style="margin:4px 0;${e.voided?'opacity:.55;text-decoration:line-through':''}"><b>${dmy(e.date)}</b><span>${esc(e.label)}${e.note?' ('+esc(e.note)+')':''}</span><span class="mute">${esc(e.by||'')}</span><b style="margin-left:auto">${e.amount>0?'+':''}${vnd(e.amount)}</b>${canSeeFund()?`<button onclick="fundVoid('${e.id}',${!e.voided})">${e.voided?'Khôi phục':(e.type==='pay'?'Hủy khoản thu':'Xóa phạt')}</button>`:''}</div>`).join('')}
 async function fundCall(method,path,body){const r=await apiTry(method,path,body);if(!r.ok){alert(r.json.error||'Lỗi');return false}FUND_AT=0;loadMyFund();await fundPage();return r.json}
 function fundPay(u){const m=FUND.members.find(x=>x.username===u),v=prompt('Số tiền "'+m.name+'" đóng quỹ (đ):',FUND.config.contribution);if(v===null)return;fundCall('POST','/api/fund/pay',{username:u,amount:Number(String(v).replace(/\D/g,''))})}
 function fundPickUnpaid(){FUND.members.filter(m=>!m.paid).forEach(m=>fundSel.add(m.username));$('#view').innerHTML=fundHtml()}
