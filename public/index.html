@@ -335,6 +335,14 @@ async function load(){
   if(isAdmin()&&tab==='sch'&&!USERS){try{USERS=await api('GET','/api/users')}catch(e){}}
   render()}
 function applyStart(cs){if(!cs)return;CLUB_START=cs;weeks.reg=regDefault();weeks.sch=schDefault();wk=weeks[curSec]}
+// quản trị viên đổi quyền (vd. cấp Thủ quỹ) thì trang đang mở tự cập nhật, không phải đăng nhập lại
+async function syncRole(){
+  if(!ME||document.hidden||tab==='scan')return;
+  try{const j=await (await fetch('/api/me')).json();
+    if(!j.user){ME=null;resetPersonal();showAuth();return}
+    if(j.user.role!==ME.role||j.user.name!==ME.name){ME=j.user;resetPersonal();if(!isAdmin()&&!canSeeFund()&&tab==='fund')tab='home';render()}}catch(e){}}
+setInterval(syncRole,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRole()});
 async function boot(){
   const j=await (await fetch('/api/me')).json();ME=j.user;FIRST=j.firstUser;applyStart(j.clubStart);
   if(ME){tab='home';render()}else showAuth()}
