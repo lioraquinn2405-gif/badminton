@@ -203,6 +203,8 @@ em.att{font-style:normal;font-size:12.5px;font-weight:700;border-radius:6px;padd
 em.att.ok{background:var(--lime);color:#08241B}em.att.no{background:var(--hot);color:#08241B}
 .mine .mrow em.att.ok{background:var(--lime);color:#08241B}
 .qrposter{display:none}
+.filterbar{margin:0 0 10px;gap:8px}.filterbar input[type=search]{flex:1 1 180px;min-width:0;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:inherit;font:inherit}
+.filterbar select{border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--card);color:inherit;font:inherit;flex:0 1 auto;max-width:100%}
 .sechead{justify-content:space-between;align-items:center;margin-bottom:8px}.sechead h2{margin:0}
 .printpick{margin-top:12px;border-top:2px dashed var(--line);padding-top:10px}.printpick .row{margin-top:6px;gap:6px}
 .pickone{display:flex;gap:6px;align-items:center;border:2px solid var(--line);border-radius:10px;padding:5px 10px;cursor:pointer;font-size:14px}.pickone input{accent-color:var(--pri)}
@@ -604,7 +606,25 @@ async function markAtt(d,name,present,witness){
   if(witness&&!confirm('"'+name+'" có đi tập (có người làm chứng) nhưng không điểm danh: ghi có mặt và trừ phạt?'))return;
   if(!present&&!confirm('Hủy điểm danh của "'+name+'"?'))return;
   const r=await apiTry('POST','/api/attendance/mark',{week:wk,day:d,name,present,witness});if(!r.ok){alert(r.json.error||'Lỗi');return}load()}
+// ---- bộ lọc danh sách người: gõ tên (không cần dấu) + chọn bộ phận. Bộ phận lấy từ phần "(...)" cuối họ tên.
+const deptOf=n=>{const m=/\(([^()]+)\)\s*$/.exec(n||'');return m?m[1].trim():''};
+const noAccent=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').trim();
+const matchPerson=(f,name,extra)=>(!f.q||noAccent(name+' '+(extra||'')).includes(noAccent(f.q)))&&(!f.dept||(f.dept==='-'?!deptOf(name):deptOf(name)===f.dept));
+function deptOptions(names,cur){
+  const set=[...new Set(names.map(deptOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')),none=names.some(n=>!deptOf(n));
+  return `<option value="">Tất cả bộ phận</option>${set.map(d=>`<option value="${esc(d)}" ${cur===d?'selected':''}>${esc(d)}</option>`).join('')}${none?`<option value="-" ${cur==='-'?'selected':''}>(Chưa có bộ phận)</option>`:''}`}
+function filterBar(f,names,fn,extra){
+  return `<div class="row filterbar noprint"><input type="search" placeholder="Tìm theo tên…" value="${esc(f.q)}" oninput="${fn}('q',this.value)" autocomplete="off" aria-label="Tìm theo tên">
+   <select onchange="${fn}('dept',this.value)" aria-label="Lọc theo bộ phận">${deptOptions(names,f.dept)}</select>${extra||''}
+   ${f.q||f.dept||f.st?`<button onclick="${fn}('clear')">Xóa lọc</button>`:''}</div>`}
 // ================= Quỹ CLB & phạt =================
+const FF={q:'',dept:'',st:''};
+function fundFilter(k,v){
+  if(k==='clear'){FF.q='';FF.dept='';FF.st='';$('#view').innerHTML=fundHtml();return}
+  const had=!!(FF.q||FF.dept||FF.st);FF[k]=v;
+  if(had!==!!(FF.q||FF.dept||FF.st)){const pos=k==='q'?document.activeElement.selectionStart:null;$('#view').innerHTML=fundHtml();if(k==='q'){const i=document.querySelector('.filterbar input');i.focus();i.setSelectionRange(pos,pos)}}
+  else{const t=$('#fundtbl');if(t)t.innerHTML=fundTable()}}
+const fundMatch=m=>matchPerson(FF,m.name,m.username)&&(!FF.st||(FF.st==='unpaid'?!m.paid:FF.st==='paid'?m.paid>0:(m.paid>0&&m.balance<=50000)));
 let MYFUND=null,FUND_AT=0,FUND=null,fundSel=new Set(),fundOpen=null;
 const vnd=n=>(n<0?'-':'')+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'đ';
 const dmy=k=>k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
@@ -661,10 +681,9 @@ function fundHtml(){
   ${adm&&F.pending.length?`<div class="card noprint" style="border-color:var(--hot)"><h2>Buổi chưa có dữ liệu điểm danh (${F.pending.length})</h2><p class="mute">Không ai quét mã (nghỉ sân, quên dán mã…) nên hệ thống <b>chưa tự trừ ai</b>. Hãy chọn cách xử lý:</p>
     ${F.pending.map(p=>`<div class="row" style="margin-top:6px"><b>${DAYS[(new Date(p.date+'T12:00').getDay()+6)%7]} ${dmy(p.date)}</b><span class="mute">${p.players} người trong lịch</span><button onclick="fundSession('${p.week}',${p.day},'force')">Vẫn tính phạt vắng</button><button onclick="fundSession('${p.week}',${p.day},'waive')">Miễn cả buổi</button></div>`).join('')}</div>`:''}
   <div class="card"><div class="row sechead"><h2>Quỹ từng thành viên</h2><div class="row noprint"><button onclick="window.print()">In</button><button onclick="fundExcel()">Excel</button></div></div>
-   ${adm?`<div class="row noprint" style="margin-bottom:8px"><button onclick="fundPickUnpaid()">Chọn người chưa đóng</button><button class="pri" onclick="fundPaySelected()">Ghi đã đóng ${vnd(c.contribution)} cho người đã chọn</button></div>`:''}
-   <table class="stack"><tr><th>Họ tên</th><th class="num">Đã đóng</th><th class="num">Bị trừ</th><th class="num">Còn lại</th><th>Tình trạng</th><th class="noprint"></th></tr>
-   ${F.members.map(m=>{const[st,cls]=fundStatus(m);return `<tr><td><label class="pickname">${adm?`<input type="checkbox" class="noprint fsel" value="${esc(m.username)}" ${fundSel.has(m.username)?'checked':''} onchange="this.checked?fundSel.add(this.value):fundSel.delete(this.value)"> `:''}<b>${esc(m.name)}</b></label></td><td class="num" data-l="Đã đóng">${vnd(m.paid)}</td><td class="num" data-l="Bị trừ">${vnd(m.fined)}</td><td class="num" data-l="Còn lại"><b>${vnd(m.balance)}</b></td><td data-l="Tình trạng"><span class="${cls}">${st}</span></td>
-    <td class="num act noprint">${adm?`<button onclick="fundPay(${q(m.username)})">Thu tiền</button> `:''}<button onclick="fundFineForm(${q(m.username)})">Phạt…</button> <button onclick="fundOpen=fundOpen===${q(m.username)}?null:${q(m.username)};$('#view').innerHTML=fundHtml()">Chi tiết</button></td></tr>${fundOpen===m.username?`<tr class="noprint"><td colspan="6">${fundEntries(m.username)}</td></tr>`:''}`}).join('')}</table></div>
+   ${adm?`<div class="row noprint" style="margin-bottom:8px"><button onclick="fundPickUnpaid()">Chọn người chưa đóng (theo bộ lọc)</button><button class="pri" onclick="fundPaySelected()">Ghi đã đóng ${vnd(c.contribution)} cho người đã chọn</button></div>`:''}
+   ${filterBar(FF,F.members.map(m=>m.name),'fundFilter',`<select onchange="fundFilter('st',this.value)" aria-label="Lọc theo tình trạng"><option value="">Mọi tình trạng</option><option value="unpaid" ${FF.st==='unpaid'?'selected':''}>Chưa đóng</option><option value="paid" ${FF.st==='paid'?'selected':''}>Đã đóng</option><option value="low" ${FF.st==='low'?'selected':''}>Sắp hết / hết tiền</option></select>`)}
+   <div id="fundtbl">${fundTable()}</div></div>
   ${fundExpenses()}
   <div class="card noprint" id="fineform" hidden></div>
   ${adm?`<div class="card noprint"><h2>Mức phạt &amp; cài đặt</h2>
@@ -672,6 +691,11 @@ function fundHtml(){
    <div id="f_rules">${c.rules.map(r=>fundRuleRow(r)).join('')}</div>
    <p class="mute">Đặt 0đ để tạm không phạt mục đó. "Tự động" = hệ thống tự trừ; các mục còn lại quản trị viên bấm "Phạt…". Đổi mức phạt chỉ áp dụng cho các lần sau, khoản đã trừ giữ nguyên.</p>
    <div class="row"><button onclick="fundAddRule()">+ Thêm mức phạt</button><button class="pri" onclick="fundSave()">Lưu cài đặt</button></div></div>`:''}`}
+function fundTable(){
+  const F=FUND,adm=canSeeFund(),q=x=>JSON.stringify(x).replace(/"/g,'&quot;'),list=F.members.filter(fundMatch);
+  return `   <table class="stack"><tr><th>Họ tên</th><th class="num">Đã đóng</th><th class="num">Bị trừ</th><th class="num">Còn lại</th><th>Tình trạng</th><th class="noprint"></th></tr>
+   ${list.map(m=>{const[st,cls]=fundStatus(m);return `<tr><td><label class="pickname">${adm?`<input type="checkbox" class="noprint fsel" value="${esc(m.username)}" ${fundSel.has(m.username)?'checked':''} onchange="this.checked?fundSel.add(this.value):fundSel.delete(this.value)"> `:''}<b>${esc(m.name)}</b></label></td><td class="num" data-l="Đã đóng">${vnd(m.paid)}</td><td class="num" data-l="Bị trừ">${vnd(m.fined)}</td><td class="num" data-l="Còn lại"><b>${vnd(m.balance)}</b></td><td data-l="Tình trạng"><span class="${cls}">${st}</span></td>
+    <td class="num act noprint">${adm?`<button onclick="fundPay(${q(m.username)})">Thu tiền</button> `:''}<button onclick="fundFineForm(${q(m.username)})">Phạt…</button> <button onclick="fundOpen=fundOpen===${q(m.username)}?null:${q(m.username)};$('#view').innerHTML=fundHtml()">Chi tiết</button></td></tr>${fundOpen===m.username?`<tr class="noprint"><td colspan="6">${fundEntries(m.username)}</td></tr>`:''}`}).join('')}</table>${list.length?'':'<p class="mute">Không có ai khớp bộ lọc.</p>'}<p class="mute" style="margin:6px 0 0">${FF.q||FF.dept||FF.st?'Đang hiện '+list.length+' / '+F.members.length+' người':F.members.length+' người'}</p>`}
 function fundExpenses(){
   const list=FUND.entries.filter(e=>e.type==='expense'&&!e.voided),adm=canSeeFund();
   return `<div class="card"><h2>Chi tiêu từ quỹ</h2>
@@ -689,7 +713,7 @@ function fundEntries(u){
   return list.map(e=>`<div class="row" style="margin:4px 0;${e.voided?'opacity:.55;text-decoration:line-through':''}"><b>${dmy(e.date)}</b><span>${esc(e.label)}${e.note?' ('+esc(e.note)+')':''}</span><span class="mute">${esc(e.by||'')}</span><b style="margin-left:auto">${e.amount>0?'+':''}${vnd(e.amount)}</b>${canSeeFund()?`<button onclick="fundVoid('${e.id}',${!e.voided})">${e.voided?'Khôi phục':(e.type==='pay'?'Hủy khoản thu':'Xóa phạt')}</button>`:''}</div>`).join('')}
 async function fundCall(method,path,body){const r=await apiTry(method,path,body);if(!r.ok){alert(r.json.error||'Lỗi');return false}FUND_AT=0;loadMyFund();await fundPage();return r.json}
 function fundPay(u){const m=FUND.members.find(x=>x.username===u),v=prompt('Số tiền "'+m.name+'" đóng quỹ (đ):',FUND.config.contribution);if(v===null)return;fundCall('POST','/api/fund/pay',{username:u,amount:Number(String(v).replace(/\D/g,''))})}
-function fundPickUnpaid(){FUND.members.filter(m=>!m.paid).forEach(m=>fundSel.add(m.username));$('#view').innerHTML=fundHtml()}
+function fundPickUnpaid(){FUND.members.filter(m=>!m.paid&&fundMatch(m)).forEach(m=>fundSel.add(m.username));$('#view').innerHTML=fundHtml()}
 async function fundPaySelected(){
   const list=[...fundSel];if(!list.length){alert('Hãy tick người đã đóng quỹ ở cột Họ tên');return}
   if(!confirm('Ghi nhận '+list.length+' người, mỗi người đã đóng '+vnd(FUND.config.contribution)+'?'))return;
@@ -855,9 +879,16 @@ function schView(){
    ${Object.entries(sc.perMember).sort((a,b)=>a[1].length-b[1].length).map(([n,ds])=>`<tr><td><b>${esc(n)}</b></td><td data-l="Đăng ký">${(regs[n]?.days||[]).slice().sort().map(d=>DAYS[d]).join(', ')}</td>
    <td data-l="Được xếp">${ds.map(d=>DAYS[d]).join(', ')||'—'} <span class="mute">(${ds.length})</span></td></tr>`).join('')}</table></div>`:''}`;
 }
-function usersList(act){
+let UL=[];const UF={q:'',dept:'',st:''};
+function userFilter(k,v){
+  if(k==='clear'){UF.q='';UF.dept='';$('#ufilter').innerHTML=filterBar(UF,UL.map(u=>u.name),'userFilter');$('#ulist').innerHTML=usersList(UL);return}
+  const had=!!(UF.q||UF.dept);UF[k]=v;
+  if(had!==!!(UF.q||UF.dept)){const pos=k==='q'?document.activeElement.selectionStart:null;$('#ufilter').innerHTML=filterBar(UF,UL.map(u=>u.name),'userFilter');if(k==='q'){const i=document.querySelector('#ufilter input');i.focus();i.setSelectionRange(pos,pos)}}
+  $('#ulist').innerHTML=usersList(UL)}
+function usersList(all){
+  UL=all;const act=all.filter(u=>matchPerson(UF,u.name,u.username));
   const q=u=>JSON.stringify(u.username).replace(/"/g,'&quot;');
-  return `<div class="card"><h2>Tài khoản (${act.length})</h2><table class="stack"><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Quyền</th><th></th></tr>
+  return `<div class="card"><h2>Tài khoản (${UF.q||UF.dept?act.length+' / ':''}${all.length})</h2><table class="stack"><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Quyền</th><th></th></tr>
    ${act.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td data-l="Tên đăng nhập">${esc(u.username)}</td><td data-l="Quyền">${u.username===ME.username?ROLE_NAMES[u.role]:`<select class="rolesel" aria-label="Quyền của ${esc(u.name)}" onchange="uRole(${q(u)},this.value)">${Object.entries(ROLE_NAMES).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v}</option>`).join('')}</select>`}</td>
    <td class="num act">${u.username===ME.username?'<span class="mute">(bạn)</span> ':''}<button onclick="uName(${q(u)},${JSON.stringify(u.name).replace(/"/g,'&quot;')})">Sửa tên</button> ${u.username===ME.username?'':`<button onclick="uPw(${q(u)})">Đặt lại MK</button> <button onclick="uDel(${q(u)})">Xóa</button>`}</td></tr>`).join('')}</table></div>`}
 async function refreshUsers(){
@@ -876,6 +907,7 @@ async function usersView(){
     <p class="mute">Mỗi dòng: <b>Mã nhân viên</b> ⇥ <b>Họ tên</b> ⇥ <b>Bộ phận</b> (copy thẳng từ Excel). Tên đăng nhập và mật khẩu đều là mã nhân viên, tên hiển thị dạng "Họ tên (Bộ phận)". Dòng tiêu đề tự bỏ qua.</p>
     <textarea id="nu_bulk" rows="8" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:inherit" placeholder="014550&#9;Lê Hoàng Minh Anh&#9;RD"></textarea>
     <p><button class="pri" onclick="uBulk()">Tạo các tài khoản</button></p></details></div>
+  <div class="card noprint" style="padding:10px 12px"><div id="ufilter">${filterBar(UF,act.map(u=>u.name),'userFilter')}</div></div>
   <div id="ulist">${usersList(act)}</div>`;
 }
 function uReport(r){
