@@ -682,6 +682,10 @@ function fundHtml(){
     ${F.pending.map(p=>`<div class="row" style="margin-top:6px"><b>${DAYS[(new Date(p.date+'T12:00').getDay()+6)%7]} ${dmy(p.date)}</b><span class="mute">${p.players} người trong lịch</span><button onclick="fundSession('${p.week}',${p.day},'force')">Vẫn tính phạt vắng</button><button onclick="fundSession('${p.week}',${p.day},'waive')">Miễn cả buổi</button></div>`).join('')}</div>`:''}
   <div class="card"><div class="row sechead"><h2>Quỹ từng thành viên</h2><div class="row noprint"><button onclick="window.print()">In</button><button onclick="fundExcel()">Excel</button></div></div>
    ${adm?`<div class="row noprint" style="margin-bottom:8px"><button onclick="fundPickUnpaid()">Chọn người chưa đóng (theo bộ lọc)</button><button class="pri" onclick="fundPaySelected()">Ghi đã đóng ${vnd(c.contribution)} cho người đã chọn</button></div>`:''}
+   ${adm?`<details class="noprint" style="margin-bottom:10px"><summary style="cursor:pointer"><b>Ghi đã đóng theo danh sách</b> (dán từ Excel)</summary>
+    <p class="mute" style="margin:8px 0">Mỗi dòng một người, có <b>mã nhân viên</b> hoặc <b>họ tên</b> (copy cả hàng từ Excel cũng được). Mỗi người được ghi đã đóng ${vnd(c.contribution)}; người đã đóng rồi được bỏ qua.</p>
+    <textarea id="payList" rows="8" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:inherit" placeholder="014550&#9;Lê Hoàng Minh Anh"></textarea>
+    <p style="margin:8px 0 0"><button class="pri" onclick="fundPaste()">Kiểm tra &amp; ghi đã đóng</button></p></details>`:''}
    ${filterBar(FF,F.members.map(m=>m.name),'fundFilter',`<select onchange="fundFilter('st',this.value)" aria-label="Lọc theo tình trạng"><option value="">Mọi tình trạng</option><option value="unpaid" ${FF.st==='unpaid'?'selected':''}>Chưa đóng</option><option value="paid" ${FF.st==='paid'?'selected':''}>Đã đóng</option><option value="low" ${FF.st==='low'?'selected':''}>Sắp hết / hết tiền</option></select>`)}
    <div id="fundtbl">${fundTable()}</div></div>
   ${fundExpenses()}
@@ -714,6 +718,24 @@ function fundEntries(u){
 async function fundCall(method,path,body){const r=await apiTry(method,path,body);if(!r.ok){alert(r.json.error||'Lỗi');return false}FUND_AT=0;loadMyFund();await fundPage();return r.json}
 function fundPay(u){const m=FUND.members.find(x=>x.username===u),v=prompt('Số tiền "'+m.name+'" đóng quỹ (đ):',FUND.config.contribution);if(v===null)return;fundCall('POST','/api/fund/pay',{username:u,amount:Number(String(v).replace(/\D/g,''))})}
 function fundPickUnpaid(){FUND.members.filter(m=>!m.paid&&fundMatch(m)).forEach(m=>fundSel.add(m.username));$('#view').innerHTML=fundHtml()}
+// khớp từng dòng dán vào với thành viên: ưu tiên mã nhân viên (= tên đăng nhập), không có thì theo đúng họ tên
+function matchPayList(text,members){
+  const bare=n=>noAccent(String(n).replace(/\([^()]*\)\s*$/,'')).replace(/\s+/g,' ');
+  const found=new Map(),missing=[];
+  for(const line of text.split('\n')){
+    const cells=line.split(/[\t;,]/).map(x=>x.trim()).filter(Boolean);
+    if(!cells.length||/^(stt|mã nhân|ma nhan)|họ (và )?tên/i.test(cells.join(' ')))continue;
+    let m=members.find(x=>cells.some(c=>c.toLowerCase()===x.username));
+    if(!m)for(const c of cells){const same=members.filter(x=>bare(x.name)===bare(c));if(same.length===1){m=same[0];break}}
+    if(m)found.set(m.username,m);else missing.push(cells.join(' - '))}
+  return {found:[...found.values()],missing}}
+async function fundPaste(){
+  const {found,missing}=matchPayList($('#payList').value,FUND.members);
+  const todo=found.filter(m=>!m.paid),done=found.length-todo.length;
+  const info=(done?'\n'+done+' người đã đóng từ trước (bỏ qua).':'')+(missing.length?'\n\nKHÔNG TÌM THẤY tài khoản ('+missing.length+'):\n• '+missing.join('\n• '):'');
+  if(!todo.length){alert('Không có ai mới để ghi.'+info);return}
+  if(!confirm('Ghi đã đóng '+vnd(FUND.config.contribution)+' cho '+todo.length+' người, tổng '+vnd(todo.length*FUND.config.contribution)+'?\n\n• '+todo.map(m=>m.name).join('\n• ')+info))return;
+  await fundCall('POST','/api/fund/pay',{usernames:todo.map(m=>m.username)})}
 async function fundPaySelected(){
   const list=[...fundSel];if(!list.length){alert('Hãy tick người đã đóng quỹ ở cột Họ tên');return}
   if(!confirm('Ghi nhận '+list.length+' người, mỗi người đã đóng '+vnd(FUND.config.contribution)+'?'))return;
