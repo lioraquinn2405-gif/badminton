@@ -6,3 +6,4 @@ data.json.tmp
 .vercel
 server.log
 supabase/seed_users.sql
+supabase/nap_quy.sql
