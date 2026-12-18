@@ -270,6 +270,7 @@ button.mybal[hidden]{display:none!important}
 /* bảng điểm danh: mỗi người một dòng, chữ nhỏ, tên không bị xuống dòng */
 .atttbl th,.atttbl td{padding:3px 6px;font-size:13px}
 .atttbl .atn{white-space:nowrap;font-weight:700}.atttbl .atm{white-space:nowrap;width:1%}
+.atttbl .uid{display:block;color:var(--mute);font-weight:500;font-size:10.5px;line-height:1.1}
 .atttbl .tick{color:var(--pri);font-weight:800;font-size:12px}
 .atttbl td.act{white-space:nowrap}.atttbl td.act button{padding:2px 8px;min-height:26px;font-size:12px;border-width:1px}
 @media screen and (max-width:760px){
@@ -352,7 +353,7 @@ const ROLE_NAMES={admin:'Quản trị viên',treasurer:'Thủ quỹ',member:'Th�
 async function load(){
   weeks[curSec]=wk;
   S=await api('GET','/api/state?week='+wk);CT=JSON.parse(JSON.stringify(S.week.courts));
-  if(isAdmin()&&tab==='sch'&&!USERS){try{USERS=await api('GET','/api/users')}catch(e){}}
+  if(isAdmin()&&(tab==='sch'||tab==='attend')&&!USERS){try{USERS=await api('GET','/api/users')}catch(e){}}
   render()}
 function applyStart(cs){if(!cs)return;CLUB_START=cs;weeks.reg=regDefault();weeks.sch=schDefault();wk=weeks[curSec]}
 // quản trị viên đổi quyền (vd. cấp Thủ quỹ) thì trang đang mở tự cập nhật, không phải đăng nhập lại
@@ -615,9 +616,10 @@ function attendView(){
   const here=players.filter(n=>rec(n)).length,late=players.filter(n=>rec(n)&&rec(n).late).length;
   const chips=days.map(d=>{const pl=(sess[d]||{players:[]}).players,n=Object.keys(A[d]||{}).filter(x=>pl.includes(x)).length,off=Object.keys(A[d]||{}).length-n;return `<button class="fchip${d===attDay?' on':''}" onclick="attDay=${d};render()">${DAYS[d]} ${fmt(wk,d)} <b>${n}/${pl.length}${off?' +'+off:''}</b></button>`}).join('');
   const q=n=>JSON.stringify(n).replace(/'/g,'&#39;');
+  const uname=n=>((USERS||[]).find(u=>u.name===n)||{}).username||'';
   const row=(n,off)=>{const r=rec(n),ab=((S.absences||{})[attDay]||{})[n];
     const st=r?`<span class="tick" title="${r.method==='witness'?'Quên điểm danh (đã phạt)':r.method==='admin'?'Quản trị viên điểm danh hộ':'Đã điểm danh'}">✓ ${tmOf(r.at)}${r.method==='witness'?'*':r.method==='admin'?'†':''}</span>`:(ab?'<span class="warn">nghỉ</span>':(dayIsPast(attDay)?'<span class="warn">vắng</span>':'<span class="mute">—</span>'));
-    return `<tr><td class="atn">${esc(n)}${off?' <span class="mute">(ngoài lịch)</span>':''}</td><td class="atm">${st}</td>
+    return `<tr><td class="atn">${esc(n)}${uname(n)?' <span class="uid">'+esc(uname(n))+'</span>':''}${off?' <span class="mute">(ngoài lịch)</span>':''}</td><td class="atm">${st}</td>
    <td class="num act">${r?`<button onclick='markAtt(${attDay},${q(n)},false)'>Hủy</button>`:`<button onclick='markAtt(${attDay},${q(n)},true)'>Có mặt</button> <button onclick='markAtt(${attDay},${q(n)},true,true)' title="Có đi tập, có người làm chứng, nhưng không điểm danh">Quên (phạt)</button>`}</td></tr>`};
   return venue+`<div class="card"><h2>Danh sách điểm danh</h2><div class="row fchips" style="margin-bottom:10px">${chips}</div>
   <p class="mute" style="margin:0 0 8px"><b>${DAYS[attDay]} ${fmt(wk,attDay)}</b>: có mặt <b>${here}/${players.length}</b> người trong lịch${offs.length?' · <b>'+offs.length+' người ngoài lịch</b>':''}</p>
