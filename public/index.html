@@ -200,6 +200,7 @@ button.absbtn{margin-left:auto;padding:3px 12px;min-height:32px!important;backgr
 @media(max-width:420px){.kpi.fundkpi{grid-template-columns:1fr 1fr}.kpi.fundkpi b{font-size:1.45rem}.kpi.fundkpi div{min-width:0}}
 select.rolesel{border:2px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--card);color:inherit;font:inherit}
 em.att{font-style:normal;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:auto}
+em.att.mini{font-size:10.5px;line-height:1.3;padding:0 4px;border-radius:4px;margin-left:6px;white-space:nowrap;flex:none;font-weight:700}
 em.att.ok{background:var(--lime);color:#08241B}em.att.no{background:var(--hot);color:#08241B}
 .mine .mrow em.att.ok{background:var(--lime);color:#08241B}
 .qrposter{display:none}
@@ -265,6 +266,23 @@ button.mybal[hidden]{display:none!important}
  .home .grp{margin:10px 2px 6px!important}
  .home .homeadm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
  .home .homeadm button{font-size:12.5px;padding:6px 4px;line-height:1.25}
+}
+/* bảng điểm danh: mỗi người một dòng, chữ nhỏ, tên không bị xuống dòng */
+.atttbl th,.atttbl td{padding:3px 6px;font-size:13px}
+.atttbl .atn{white-space:nowrap;font-weight:700}.atttbl .atm{white-space:nowrap;width:1%}
+.atttbl .tick{color:var(--pri);font-weight:800;font-size:12px}
+.atttbl td.act{white-space:nowrap}.atttbl td.act button{padding:2px 8px;min-height:26px;font-size:12px;border-width:1px}
+@media screen and (max-width:760px){
+ .atttbl th,.atttbl td{padding:3px 4px}.atttbl .atn{font-size:12.5px}
+ .atttbl td.act{white-space:normal}.atttbl td.act button{min-height:26px!important;padding:2px 6px;font-size:11.5px}
+ .atttbl td.act button+button{margin-top:3px}
+ .sday .plist li>span{flex:1 1 0;min-width:0}
+ .sday .plist li{flex-wrap:nowrap!important;align-items:flex-start}
+ .sday .plist.admlist{columns:1}
+ .sday .plist.admlist li{padding:2px 0;font-size:13px;align-items:center}
+ .sday .plist.admlist li>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .sday .plist.admlist li em.att.mini{align-self:center;margin:0 2px!important}
+ .sday .plist li em.att.mini{margin:1px 0 0 2px!important;order:0;font-size:10px;padding:0 3px;align-self:flex-start}
 }
 /* ===== In báo cáo ===== */
 .printhead{display:none}
@@ -597,11 +615,13 @@ function attendView(){
   const here=players.filter(n=>rec(n)).length,late=players.filter(n=>rec(n)&&rec(n).late).length;
   const chips=days.map(d=>{const pl=(sess[d]||{players:[]}).players,n=Object.keys(A[d]||{}).filter(x=>pl.includes(x)).length,off=Object.keys(A[d]||{}).length-n;return `<button class="fchip${d===attDay?' on':''}" onclick="attDay=${d};render()">${DAYS[d]} ${fmt(wk,d)} <b>${n}/${pl.length}${off?' +'+off:''}</b></button>`}).join('');
   const q=n=>JSON.stringify(n).replace(/'/g,'&#39;');
-  const row=(n,off)=>{const r=rec(n);return `<tr><td><b>${esc(n)}</b>${off?' <span class="mute">(ngoài lịch)</span>':''}</td><td data-l="Trạng thái">${r?`<b style="color:var(--pri)">✓ Có mặt</b> ${tmOf(r.at)}${r.late?' <span class="warn">(muộn)</span>':''}${r.method==='admin'?' <span class="mute">(QTV điểm danh hộ)</span>':(r.dist!=null?' <span class="mute">· cách sân '+r.dist+' m</span>':'')}`:(((S.absences||{})[attDay]||{})[n]?`<span class="warn">Đã báo nghỉ${S.absences[attDay][n].late?' (muộn)':' (trước 1 ngày)'}</span>`:(dayIsPast(attDay)?'<span class="warn">Vắng, không báo</span>':'<span class="mute">Chưa điểm danh</span>'))}${r&&r.method==='witness'?' <span class="warn">(quên điểm danh: phạt)</span>':''}</td>
-   <td class="num act">${r?`<button onclick='markAtt(${attDay},${q(n)},false)'>Hủy</button>`:`<button onclick='markAtt(${attDay},${q(n)},true)'>Điểm danh hộ</button> <button onclick='markAtt(${attDay},${q(n)},true,true)' title="Có đi tập, có người làm chứng, nhưng không điểm danh">Quên điểm danh (phạt)</button>`}</td></tr>`};
+  const row=(n,off)=>{const r=rec(n),ab=((S.absences||{})[attDay]||{})[n];
+    const st=r?`<span class="tick" title="${r.method==='witness'?'Quên điểm danh (đã phạt)':r.method==='admin'?'Quản trị viên điểm danh hộ':'Đã điểm danh'}">✓ ${tmOf(r.at)}${r.method==='witness'?'*':r.method==='admin'?'†':''}</span>`:(ab?'<span class="warn">nghỉ</span>':(dayIsPast(attDay)?'<span class="warn">vắng</span>':'<span class="mute">—</span>'));
+    return `<tr><td class="atn">${esc(n)}${off?' <span class="mute">(ngoài lịch)</span>':''}</td><td class="atm">${st}</td>
+   <td class="num act">${r?`<button onclick='markAtt(${attDay},${q(n)},false)'>Hủy</button>`:`<button onclick='markAtt(${attDay},${q(n)},true)'>Có mặt</button> <button onclick='markAtt(${attDay},${q(n)},true,true)' title="Có đi tập, có người làm chứng, nhưng không điểm danh">Quên (phạt)</button>`}</td></tr>`};
   return venue+`<div class="card"><h2>Danh sách điểm danh</h2><div class="row fchips" style="margin-bottom:10px">${chips}</div>
-  <p class="mute" style="margin:0 0 8px"><b>${DAYS[attDay]} ${fmt(wk,attDay)}</b>: có mặt <b>${here}/${players.length}</b> người trong lịch${late?' · đến muộn '+late:''}${offs.length?' · <b>'+offs.length+' người ngoài lịch</b>':''}</p>
-  ${players.length||offs.length?`<table class="stack"><tr><th>Tên</th><th>Trạng thái</th><th></th></tr>${players.map(n=>row(n,false)).join('')}${offs.map(n=>row(n,true)).join('')}</table>`:'<span class="mute">Ngày này chưa có ai trong lịch.</span>'}</div>`}
+  <p class="mute" style="margin:0 0 8px"><b>${DAYS[attDay]} ${fmt(wk,attDay)}</b>: có mặt <b>${here}/${players.length}</b> người trong lịch${offs.length?' · <b>'+offs.length+' người ngoài lịch</b>':''}</p>
+  ${players.length||offs.length?`<table class="atttbl"><tr><th>Tên</th><th>Giờ</th><th></th></tr>${players.map(n=>row(n,false)).join('')}${offs.map(n=>row(n,true)).join('')}</table>`:'<span class="mute">Ngày này chưa có ai trong lịch.</span>'}</div>`}
 async function markAtt(d,name,present,witness){
   if(witness&&!confirm('"'+name+'" có đi tập (có người làm chứng) nhưng không điểm danh: ghi có mặt và trừ phạt?'))return;
   if(!present&&!confirm('Hủy điểm danh của "'+name+'"?'))return;
@@ -895,7 +915,7 @@ function schView(){
     return `<div class="sday${mineDay?' me':''}${s.overflow?' over':''}"><div class="sd-head"><span class="dblock"><b>${DAYS[d]}</b><i>${dayNum(wk,+d)}</i></span>
      <div class="dmain"><div class="sd-count"><span>${n}<small>/${s.capacity}</small></span><em>${s.courtsAvailable} sân</em></div><div class="segs">${segs}</div>
      <div class="sd-time">${esc(timesOf(s).join(' · '))}${s.overflow?' · nới tối đa '+S.settings.maxPerCourt+' người/sân':''}</div></div></div>
-     ${n?`<ol class="plist">${s.players.map(p=>`<li${p===ME.name?' class="me"':''}><span>${esc(p)}</span>${isAdmin()&&((S.attendance||{})[d]||{})[p]?`<em class="att ok" style="margin-left:6px">✓ ${tmOf(S.attendance[d][p].at)}${S.attendance[d][p].late?' muộn':''}</em>`:''}${isAdmin()&&((S.absences||{})[d]||{})[p]?`<em class="att no" style="margin-left:6px">báo nghỉ${S.absences[d][p].late?' muộn':''}</em>`:''}${isAdmin()?`<button class="x" title="Bỏ khỏi ngày này" aria-label="Bỏ ${esc(p)} khỏi ngày này" onclick="rmFromDay(${d},${JSON.stringify(p).replace(/"/g,'&quot;')})">✕</button>`:''}</li>`).join('')}</ol>`:'<div class="mute" style="padding:8px 16px 12px">Trống</div>'}
+     ${n?`<ol class="plist${isAdmin()?' admlist':''}">${s.players.map(p=>`<li${p===ME.name?' class="me"':''}><span>${esc(p)}</span>${isAdmin()&&((S.attendance||{})[d]||{})[p]?`<em class="att ok mini" title="Đã điểm danh lúc ${tmOf(S.attendance[d][p].at)}">✓${tmOf(S.attendance[d][p].at)}</em>`:''}${isAdmin()&&((S.absences||{})[d]||{})[p]?`<em class="att no mini" title="Đã báo nghỉ">nghỉ</em>`:''}${isAdmin()?`<button class="x" title="Bỏ khỏi ngày này" aria-label="Bỏ ${esc(p)} khỏi ngày này" onclick="rmFromDay(${d},${JSON.stringify(p).replace(/"/g,'&quot;')})">✕</button>`:''}</li>`).join('')}</ol>`:'<div class="mute" style="padding:8px 16px 12px">Trống</div>'}
      ${isAdmin()?addBox(d,s):''}</div>`}).join('')}</div></div>
    ${isAdmin()?`<div class="card"><h2>Theo từng người</h2><table class="stack"><tr><th>Tên</th><th>Đăng ký</th><th>Được xếp</th></tr>
    ${Object.entries(sc.perMember).sort((a,b)=>a[1].length-b[1].length).map(([n,ds])=>`<tr><td><b>${esc(n)}</b></td><td data-l="Đăng ký">${(regs[n]?.days||[]).slice().sort().map(d=>DAYS[d]).join(', ')}</td>
